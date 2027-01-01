@@ -2321,6 +2321,12 @@
               </div>
             </div>
 
+            ${memberPayType === 'vargani' && myVargani.length > 0 ? `
+              <div class="p-3 rounded-xl bg-red-50 border border-red-300 text-xs text-red-800 font-bold">
+                ⚠️ You have already paid! तुमची या संमेलनाची वर्गणी नोंद आधीच झाली आहे (${esc(myVargani[0].receiptNo || '-')} • ${myVargani[0].status === 'Paid' ? 'Paid' : 'Pending'}). पुन्हा वर्गणी भरता येणार नाही.
+              </div>
+            ` : ''}
+
             <div class="flex justify-end pt-1">
               <button type="button" onclick="submitMemberPaymentRequest()"
                 class="w-full sm:w-auto px-6 py-2.5 text-sm font-bold text-white bg-navy rounded-xl hover:bg-navy-light shadow-sm transition">
@@ -2411,10 +2417,20 @@
       const todayStr = new Date().toLocaleDateString('mr-IN');
 
       if (memberPayType === 'vargani') {
+        if (!Array.isArray(state.registrations.vargani)) state.registrations.vargani = [];
+        const existingV = state.registrations.vargani.find(v =>
+          v && (
+            (mobile && normMobile10(v.mobile) === mobile) ||
+            (name && String(v.name || '').trim().toLowerCase() === name.toLowerCase())
+          )
+        );
+        if (existingV) {
+          showToast('You have already paid! (तुमची या संमेलनाची वर्गणी आधीच नोंदवलेली आहे.)', true);
+          return;
+        }
         const extraPasses = Math.max(0, Math.floor(Number(document.getElementById('mpay-extra-passes')?.value) || 0));
         const familyCount = Math.max(1, Math.floor(Number(document.getElementById('mpay-family')?.value) || 1));
         const haldiAmount = extraPasses * (typeof EXTRA_HALDI_PASS_RATE !== 'undefined' ? EXTRA_HALDI_PASS_RATE : 50);
-        if (!Array.isArray(state.registrations.vargani)) state.registrations.vargani = [];
 
         const receiptNo = getNextVarganiReceiptNo();
         state.registrations.vargani.push({

@@ -353,6 +353,17 @@
       await fetchLatestFromDriveBeforeCreate();
       if (!Array.isArray(state.registrations.vargani)) state.registrations.vargani = [];
 
+      const dupKpcV = state.registrations.vargani.find(v =>
+        v && (
+          (mobile && normMobile10(v.mobile) === mobile) ||
+          (name && String(v.name || '').trim().toLowerCase() === name.toLowerCase())
+        )
+      );
+      if (dupKpcV) {
+        showToast(`You have already paid! (${dupKpcV.name} यांची वर्गणी आधीच नोंदवलेली आहे — पावती: ${dupKpcV.receiptNo || '-'})`, true);
+        return;
+      }
+
       const receiptNo = getNextVarganiReceiptNo();
       const totalPasses = 1 + extraPasses;
       const takenPasses = new Set();
