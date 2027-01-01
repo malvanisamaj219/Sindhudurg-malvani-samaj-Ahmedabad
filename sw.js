@@ -1,31 +1,31 @@
-const CACHE_NAME = 'smmt-portal-v14-modular';
-const ASSETS = [
-  './',
-  './index.html',
-  './css/style.css',
-  './js/01-firebase-sync.js',
-  './js/02-auth-roles.js',
-  './js/03-member-portal.js',
-  './js/04-state-navigation.js',
-  './js/05-directory-committees.js',
-  './js/06-registrations-lani.js',
-  './js/07-donations-regfees.js',
-  './js/08-receipts-whatsapp.js',
-  './js/09-budget-hisheb.js',
-  './js/10-backup-print-excel.js',
-  './js/11-trust-audit-sammelans.js',
-  './js/12-trust-pro-suite.js',
-  './js/13-archive-init.js',
-  './assets/logo.png',
-  './manifest.json'
-];
+const CACHE_NAME = 'smmt-portal-v15-network-first';
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {}));
+  self.skipWaiting();
 });
 
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+// Network-First: Always load latest updated JS/HTML from GitHub when online; fallback to cache only if offline
 self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  const url = e.request.url || '';
+  if (url.includes('firebasedatabase.app') || url.includes('firebaseio.com') || url.includes('googleapis.com')) {
+    return;
+  }
   e.respondWith(
-    caches.match(e.request).then((res) => res || fetch(e.request))
+    fetch(e.request, { cache: 'no-cache' })
+      .then((res) => {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone)).catch(() => {});
+        return res;
+      })
+      .catch(() => caches.match(e.request))
   );
 });
