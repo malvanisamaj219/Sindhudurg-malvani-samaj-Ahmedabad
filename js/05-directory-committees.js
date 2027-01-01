@@ -85,6 +85,311 @@
       showToast(`💬 ${p.fullName || 'सदस्य'} यांना वर्गणी रिमाइंडर WhatsApp वर उघडला आहे.`);
     }
 
+    // ==================== DIRECTORY ADD / EDIT / DELETE (KARYAKARTA / KHAJANCHI / ADMIN) ====================
+    function toggleDirectoryAddMemberForm() {
+      if (!canViewDirectoryVarganiStatus()) {
+        showToast('फक्त कार्यकर्ता / खजिनदार / अध्यक्ष नवीन सदस्य जोडू शकतात.', true);
+        return;
+      }
+      regMemberEditMode = false;
+      regMemberEditDraft = null;
+      newMemberFormOpen = !newMemberFormOpen;
+      if (newMemberFormOpen && typeof resetNewMemberFormState === 'function') {
+        resetNewMemberFormState();
+      }
+      renderAll();
+      if (newMemberFormOpen) {
+        setTimeout(() => {
+          const el = document.getElementById('mp-member-name');
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.focus();
+          }
+        }, 50);
+      }
+    }
+
+    function openDirectoryEditMember(profileId) {
+      if (!canViewDirectoryVarganiStatus()) {
+        showToast('फक्त कार्यकर्ता / खजिनदार / अध्यक्ष सदस्याची माहिती एडिट करू शकतात.', true);
+        return;
+      }
+      newMemberFormOpen = false;
+      regMemberFoundId = profileId;
+      startEditRegisteredMember(profileId);
+      setTimeout(() => {
+        const el = document.getElementById('dir-edit-member-card');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+
+    function deleteDirectoryMemberProfile(profileId) {
+      if (!canViewDirectoryVarganiStatus()) {
+        showToast('फक्त कार्यकर्ता / खजिनदार / अध्यक्ष सदस्य निर्देशिकेतून काढू शकतात.', true);
+        return;
+      }
+      const list = Array.isArray(state.memberProfiles) ? state.memberProfiles : [];
+      const target = list.find(p => p && String(p.id) === String(profileId));
+      if (!target) return;
+
+      const labelName = target.fullName || target.name || 'सदस्य';
+      openConfirmModal(
+        'सदस्य निर्देशिकेतून काढायचा का? (Delete Member)',
+        `'${labelName}' (${target.mobile || '-'}) व त्यांच्या कुटुंबाची नोंद निर्देशिकेतून काढली जाईल. (Admin / Khajanchi Archive मधून पुन्हा Restore करता येईल.)`,
+        () => {
+          const mobKey = getNormMobileKey(target.mobile || '');
+          const memId = String(target.membershipId || '').trim().toUpperCase();
+          const linkedAcc = (Array.isArray(state.memberAccounts) ? state.memberAccounts : []).find(m =>
+            (target.id && m.id === target.id) ||
+            (memId && String(m.membershipId || '').trim().toUpperCase() === memId) ||
+            (mobKey && getNormMobileKey(m.mobile) === mobKey)
+          );
+
+          if (linkedAcc) {
+            if (typeof archiveDeletedRecord === 'function') {
+              archiveDeletedRecord('memberAccounts', linkedAcc, 'memberAccounts', { reason: 'Deleted from Member Directory' });
+            }
+            if (typeof markDeleted === 'function') markDeleted(linkedAcc.id);
+            archiveAndRemoveMemberLinked(linkedAcc, 'Deleted from Member Directory');
+          } else {
+            if (typeof archiveDeletedRecord === 'function') {
+              archiveDeletedRecord('memberProfiles', target, 'memberProfiles', { reason: 'Deleted from Member Directory' });
+            }
+            if (!Array.isArray(state.deletedMemberArchive)) state.deletedMemberArchive = [];
+            state.deletedMemberArchive.unshift({
+              archiveId: 'DEL-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              id: target.id,
+              membershipId: target.membershipId || '',
+              fullName: labelName,
+              mobile: target.mobile || '',
+              area: target.area || '',
+              accountSnapshot: null,
+              profileSnapshots: [JSON.parse(JSON.stringify(target))],
+              deletedAt: new Date().toISOString(),
+              deletedBy: (userSession && (userSession.name || userSession.role)) || 'Karyakarta',
+              reason: 'Deleted from Member Directory'
+            });
+          }
+
+          if (typeof markDeleted === 'function') markDeleted(target.id);
+          state.memberProfiles = (state.memberProfiles || []).filter(p => String(p.id) !== String(target.id));
+
+          if (regMemberEditDraft && String(regMemberEditDraft.id) === String(target.id)) {
+            regMemberEditMode = false;
+            regMemberEditDraft = null;
+          }
+
+          saveState();
+          renderAll();
+          showToast(`🗑️ '${labelName}' निर्देशिकेतून काढले गेले (Archive मध्ये सेव्ह झाले).`);
+          if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+        }
+      );
+    }
+
+    function renderDirectoryEditFormCard() {
+      if (!canViewDirectoryVarganiStatus()) return '';
+      if (typeof regMemberEditMode === 'undefined' || !regMemberEditMode || !regMemberEditDraft) return '';
+
+      const draftFamHtml = (regMemberEditDraft.familyMembers || []).map((fm, idx) => `
+        <div class="p-3.5 sm:p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-3">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-stone-200/80">
+            <span class="text-xs font-bold text-navy">👨‍👩‍👧‍👦 कुटुंब सदस्य #${idx + 1}</span>
+            <button type="button" onclick="removeRegEditFamilyRow(${idx})" title="कुटुंब सदस्य काढा"
+              class="px-2.5 py-1 text-xs font-semibold text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50">
+              🗑️ काढा
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">नाव (Name) *</label>
+              <input type="text" value="${esc(fm.name)}" oninput="updateRegEditFamilyRow(${idx}, 'name', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">सदस्यासोबत नाते (Relation) *</label>
+              <select onchange="updateRegEditFamilyRow(${idx}, 'relation', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                ${renderRelationOptions(fm.relation)}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">वय (Age)</label>
+              <input type="number" min="0" max="120" value="${esc(fm.age)}" oninput="updateRegEditFamilyRow(${idx}, 'age', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">लिंग (Gender)</label>
+              <select onchange="updateRegEditFamilyRow(${idx}, 'gender', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                ${renderGenderOptions(fm.gender)}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">वैवाहिक स्थिती (Marital Status)</label>
+              <select onchange="updateRegEditFamilyRow(${idx}, 'maritalStatus', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                ${renderMaritalStatusOptions(fm.maritalStatus)}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">मोबाईल क्रमांक</label>
+              <input type="tel" value="${esc(fm.mobile)}" oninput="updateRegEditFamilyRow(${idx}, 'mobile', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">शिक्षण (Education)</label>
+              <input type="text" value="${esc(fm.education)}" oninput="updateRegEditFamilyRow(${idx}, 'education', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">व्यवसाय / नोकरी (Occupation)</label>
+              <input type="text" value="${esc(fm.occupation)}" oninput="updateRegEditFamilyRow(${idx}, 'occupation', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+          </div>
+          ${renderFamilyLocationSection(fm, idx, true)}
+        </div>
+      `).join('');
+
+      return `
+        <div id="dir-edit-member-card" class="p-4 sm:p-5 rounded-xl border-2 border-navy bg-[#FFFDF9] space-y-4 shadow-md">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-stone-200">
+            <h4 class="text-sm sm:text-base font-bold text-navy">✏️ सदस्य व कुटुंब माहिती एडिट करा (Edit Member Details)</h4>
+            <button type="button" onclick="cancelEditRegisteredMember()"
+              class="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-white border border-stone-300 rounded-lg hover:bg-stone-100">
+              ✕ रद्द करा
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">नाव (Name) *</label>
+              <input type="text" value="${esc(regMemberEditDraft.fullName)}" oninput="updateRegEditDraftField('fullName', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">वय (Age) *</label>
+              <input type="number" min="0" max="120" value="${esc(regMemberEditDraft.age)}" oninput="updateRegEditDraftField('age', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">लिंग (Gender)</label>
+              <select onchange="updateRegEditDraftField('gender', this.value)" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                ${renderGenderOptions(regMemberEditDraft.gender)}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">वैवाहिक स्थिती (Marital Status)</label>
+              <select onchange="updateRegEditDraftField('maritalStatus', this.value)" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                ${renderMaritalStatusOptions(regMemberEditDraft.maritalStatus)}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">मोबाईल क्रमांक (Mobile Number) *</label>
+              <input type="tel" value="${esc(regMemberEditDraft.mobile)}" oninput="updateRegEditDraftField('mobile', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">तालुका (सिंधुदुर्ग)</label>
+              <select onchange="updateRegEditDraftField('taluka', this.value)" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                ${renderTalukaOptions(regMemberEditDraft.taluka)}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">गाव (Gav)</label>
+              <input type="text" value="${esc(regMemberEditDraft.gav)}" oninput="updateRegEditDraftField('gav', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">परिसर / विभाग (Area)</label>
+              <input type="text" value="${esc(regMemberEditDraft.area)}" oninput="updateRegEditDraftField('area', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div class="sm:col-span-2 lg:col-span-3">
+              <label class="block font-semibold text-gray-700 mb-1">निवासी पत्ता (Resident Address)</label>
+              <input type="text" value="${esc(regMemberEditDraft.address)}" oninput="updateRegEditDraftField('address', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">शिक्षण (Education)</label>
+              <input type="text" value="${esc(regMemberEditDraft.education)}" oninput="updateRegEditDraftField('education', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-gray-700 mb-1">व्यवसाय / नोकरी (Occupation)</label>
+              <input type="text" value="${esc(regMemberEditDraft.occupation)}" oninput="updateRegEditDraftField('occupation', this.value)"
+                class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+            </div>
+          </div>
+          <div class="space-y-3 pt-2 border-t border-stone-200">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-navy">कुटुंबातील सदस्य (Family Members)</span>
+              <button type="button" onclick="addRegEditFamilyRow()"
+                class="px-3 py-1.5 text-xs font-semibold text-navy bg-navy-subtle border border-navy/25 rounded-lg hover:bg-navy hover:text-white transition">
+                ➕ कुटुंब सदस्य जोडा
+              </button>
+            </div>
+            <div class="space-y-3">${draftFamHtml}</div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="cancelEditRegisteredMember()"
+              class="px-4 py-2 text-xs font-semibold text-gray-700 bg-white border border-stone-300 rounded-lg hover:bg-stone-100">
+              ✕ रद्द करा
+            </button>
+            <button type="button" onclick="saveEditedRegisteredMember()"
+              class="px-5 py-2 text-xs font-bold text-white bg-navy rounded-lg hover:bg-navy-light shadow-xs">
+              💾 बदल सेव्ह करा (Save)
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Wrap submitMemberFamilyDetails so staff adding from Directory auto-closes form & creates approved login account
+    (function hookDirectoryStaffAddMember() {
+      if (typeof submitMemberFamilyDetails === 'function') {
+        const _origSubmit = submitMemberFamilyDetails;
+        submitMemberFamilyDetails = function() {
+          const prevLen = Array.isArray(state.memberProfiles) ? state.memberProfiles.length : 0;
+          const res = _origSubmit.apply(this, arguments);
+          const nextLen = Array.isArray(state.memberProfiles) ? state.memberProfiles.length : 0;
+          if (!isMemberRole() && nextLen > prevLen) {
+            const added = state.memberProfiles[nextLen - 1];
+            if (added) {
+              const mob10 = getNormMobileKey(added.mobile || '');
+              if (!Array.isArray(state.memberAccounts)) state.memberAccounts = [];
+              const hasAcc = mob10 && state.memberAccounts.some(m => getNormMobileKey(m.mobile) === mob10);
+              if (!hasAcc && typeof generateMembershipCredentials === 'function') {
+                const creds = generateMembershipCredentials('regular', mob10);
+                added.membershipId = added.membershipId || creds.membershipId;
+                state.memberAccounts.push({
+                  id: uid('MACC'),
+                  name: added.fullName || '',
+                  fullName: added.fullName || '',
+                  mobile: mob10,
+                  area: added.area || '',
+                  membershipId: creds.membershipId,
+                  password: creds.password,
+                  status: 'approved',
+                  memberType: 'regular',
+                  feeStatus: 'exempt',
+                  approvedBy: (userSession && (userSession.name || userSession.role)) || 'कार्यकर्ता',
+                  approvedAt: new Date().toLocaleDateString('mr-IN'),
+                  createdAt: Date.now(),
+                  updatedAt: Date.now()
+                });
+              }
+            }
+            newMemberFormOpen = false;
+            saveState();
+            renderAll();
+            if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+          }
+          return res;
+        };
+      }
+    })();
+
     function setMemberDirectoryQuery(value) {
       memberDirectoryQuery = value;
       memberDirectoryPage = 1;
@@ -775,7 +1080,22 @@
                     }
                   </td>`
                 : '')
-            : '';
+            : (showVarganiCol
+                ? (pIdx === 0
+                    ? `<td rowspan="${people.length}" class="py-2 px-3 text-center whitespace-nowrap border-l border-b-2 border-stone-300 align-middle">
+                        <div class="flex items-center justify-center gap-1.5">
+                          <button type="button" onclick="openDirectoryEditMember('${esc(p.id)}')" title="सदस्याची माहिती एडिट करा (Edit)"
+                            class="px-2.5 py-1 text-[11px] font-bold text-white bg-navy rounded hover:bg-navy-light shadow-xs">
+                            ✏️ Edit
+                          </button>
+                          <button type="button" onclick="deleteDirectoryMemberProfile('${esc(p.id)}')" title="सदस्य निर्देशिकेतून काढा (Delete)"
+                            class="px-2.5 py-1 text-[11px] font-bold text-white bg-red-600 rounded hover:bg-red-700 shadow-xs">
+                            🗑️ Delete
+                          </button>
+                        </div>
+                      </td>`
+                    : '')
+                : '');
 
           return `<tr class="${rowBg} ${borderCls} text-xs align-middle">
             ${pIdx === 0 ? `<td rowspan="${people.length}" class="py-2.5 px-3 text-center font-bold text-navy border-r border-b-2 border-stone-300 align-middle ${isOwn ? 'bg-amber-100/80' : 'bg-stone-50/80'}">${famIdx + 1}${isOwn ? '<div class="text-[10px] font-bold text-bhagwa-dark">तुमचे कुटुंब</div>' : ''}</td>` : ''}
@@ -877,7 +1197,7 @@
                 <th class="py-2.5 px-3 whitespace-nowrap">Taluka</th>
                 <th class="py-2.5 px-3 whitespace-nowrap">Gav</th>
                 <th class="py-2.5 px-3 whitespace-nowrap">Occupation</th>
-                ${isMemberRole() ? '<th class="py-2.5 px-3 text-center whitespace-nowrap border-l border-stone-200">Action</th>' : ''}
+                ${(isMemberRole() || showVarganiCol) ? '<th class="py-2.5 px-3 text-center whitespace-nowrap border-l border-stone-200">Action</th>' : ''}
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
@@ -896,11 +1216,23 @@
             <h3 class="text-base font-bold text-navy">👥 नोंदणीकृत सदस्य निर्देशिका (Member Directory)</h3>
             <p class="text-xs text-gray-600 mt-1">सर्व सदस्यांची व कुटुंबाची संपूर्ण माहिती टेबल फॉरमॅटमध्ये पहा व परिसरानुसार (Area) फिल्टर करा.</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            ${canViewDirectoryVarganiStatus() ? `
+            <button type="button" onclick="toggleDirectoryAddMemberForm()"
+              class="px-3.5 py-1.5 text-xs font-bold rounded-full shadow-xs transition ${
+                typeof newMemberFormOpen !== 'undefined' && newMemberFormOpen
+                  ? 'bg-stone-200 text-gray-800 border border-stone-300'
+                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
+              }">
+              ${typeof newMemberFormOpen !== 'undefined' && newMemberFormOpen ? '✕ फॉर्म बंद करा' : '➕ नवीन सदस्य जोडा (Add Member)'}
+            </button>
+            ` : ''}
             <button type="button" onclick="openPrintOptionsModal('memberDirectory')" class="px-3 py-1 text-xs font-semibold text-navy bg-white border border-navy/30 rounded-full hover:bg-navy hover:text-white transition">🖨️ निर्देशिका प्रिंट</button>
             <span class="px-3 py-1 rounded-full bg-navy text-white text-xs font-bold">${all.length} सदस्य</span>
           </div>
         </div>
+        ${canViewDirectoryVarganiStatus() && typeof newMemberFormOpen !== 'undefined' && newMemberFormOpen && typeof renderNewMemberRegistrationForm === 'function' ? renderNewMemberRegistrationForm() : ''}
+        ${renderDirectoryEditFormCard()}
         <div class="grid grid-cols-1 ${canViewDirectoryVarganiStatus() ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-2.5">
           <input type="search" value="${esc(memberDirectoryQuery)}" oninput="setMemberDirectoryQuery(this.value)" placeholder="नाव, मोबाईल, गाव किंवा कुटुंब सदस्य शोधा..." class="sm:col-span-2 w-full px-3 py-2 text-sm border border-stone-300 rounded-lg bg-white" />
           <select onchange="setMemberDirectoryFilter('area', this.value)" class="w-full px-3 py-2 text-xs font-semibold border border-stone-300 rounded-lg bg-white">
