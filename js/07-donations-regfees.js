@@ -1568,24 +1568,18 @@
         // Pull latest Drive records first so multiple karyakartas never get the same receipt/pass number
         await fetchLatestFromDriveBeforeCreate();
 
-        // Duplicate Warning check (mobile or exact name)
+        // Strict Single Vargani Entry check (mobile or exact name)
         const normNewMob = normMobile10(mobile);
         const dupV = (state.registrations.vargani || []).find(v =>
-          (normNewMob && normNewMob.length === 10 && normMobile10(v.mobile) === normNewMob) ||
-          String(v.name || '').trim().toLowerCase() === name.toLowerCase()
+          v && (
+            (normNewMob && normNewMob.length === 10 && normMobile10(v.mobile) === normNewMob) ||
+            String(v.name || '').trim().toLowerCase() === name.toLowerCase()
+          )
         );
-        if (dupV && !window._confirmDupVarganiBypass) {
-          window._confirmDupVarganiBypass = true;
-          openConfirmModal(
-            '⚠️ डुप्लिकेट वर्गणी तपासणी (Duplicate Alert)',
-            `"${dupV.name}" (${dupV.mobile || 'मोबाईल नाही'}, पावती: ${dupV.receiptNo || '-'}) यांची वर्गणी आधीच नोंदवलेली आहे. तरीही नवीन नोंद सेव्ह करायची का?`,
-            () => {
-              addVargani();
-            }
-          );
+        if (dupV) {
+          showToast(`You have already paid! (${dupV.name} यांची वर्गणी आधीच नोंदवलेली आहे — पावती: ${dupV.receiptNo || '-'})`, true);
           return;
         }
-        window._confirmDupVarganiBypass = false;
 
         let receiptNo = manualReceipt;
         if (receiptNo) {

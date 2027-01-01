@@ -2204,6 +2204,7 @@
       saveState(false);
       saveUserSession();
       applyLoginVisibility();
+      if (typeof lastUserTypingTs !== 'undefined') lastUserTypingTs = 0;
       renderAll();
       setTimeout(() => syncWithGoogleDrive(true), 400);
 
