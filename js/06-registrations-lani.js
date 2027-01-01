@@ -424,8 +424,24 @@
                             class="px-2.5 py-1 text-xs font-semibold rounded-full border ${getStatusBadgeClass(r.status)}">
                             ${isPaid ? 'भरले' : 'बाकी'}
                           </button>
+                          ${!isPaid && r.visitStatus ? `<div class="mt-1"><span class="inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-900 border border-amber-200">${esc(r.visitStatus)}</span></div>` : ''}
+                          ${isPaid && r.utrNo ? `<div class="mt-1 text-[10px] font-mono text-emerald-700">UTR: ${esc(r.utrNo)}</div>` : ''}
                         </td>
                         <td class="py-3 px-3.5 text-right whitespace-nowrap space-x-1">
+                          ${!isPaid ? `
+                          <button type="button" onclick="sendVarganiUpiLinkWhatsApp('${r.id}')" title="WhatsApp वर UPI पेमेंट लिंक पाठवा"
+                            class="px-2.5 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md hover:bg-emerald-100 transition">
+                            📲 Send UPI Link
+                          </button>
+                          <button type="button" onclick="openMarkOnlinePaidModal('${r.id}')" title="UTR टाकून Online Paid करा"
+                            class="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition">
+                            ✔ Mark Paid (Online)
+                          </button>
+                          <button type="button" onclick="openReassignVarganiModal('${r.id}')" title="Visit Pending टॅग लावा किंवा दुसऱ्या कार्यकर्त्याला Assign करा"
+                            class="px-2.5 py-1 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-md hover:bg-amber-100 transition">
+                            🔄 Re-assign
+                          </button>
+                          ` : ''}
                           <button type="button" onclick="openReceiptModal('${r.id}')" class="px-2.5 py-1 text-xs font-semibold text-navy bg-navy-subtle rounded-md hover:bg-navy hover:text-white transition">
                             पावती
                           </button>
@@ -1255,3 +1271,170 @@
       `;
     }
 
+
+
+    // ==================== REMOTE / ONLINE VARGANI COLLECTION ====================
+    const DEFAULT_MANDAL_UPI_ID = 'mandal@upi'; // <-- इथे मंडळाचा खरा UPI ID टाका
+    const DEFAULT_MANDAL_UPI_NAME = 'Sindhudurg Mitra Mandal Trust';
+
+    function getMandalUpiId() {
+      const td = (typeof state !== 'undefined' && state && state.trustDetails) ? state.trustDetails : {};
+      return String(td.upiId || DEFAULT_MANDAL_UPI_ID).trim();
+    }
+
+    function sendVarganiUpiLinkWhatsApp(varganiId) {
+      const v = (state.registrations.vargani || []).find(x => x.id === varganiId);
+      if (!v) return;
+
+      const mob10 = normMobile10(v.mobile);
+      if (!mob10 || mob10.length !== 10) {
+        showToast('या सदस्याचा वैध १० अंकी मोबाईल नंबर नाही!', true);
+        return;
+      }
+
+      const parts = getVarganiParts(v);
+      const amount = parts.totalAmt || 500;
+      const upiId = getMandalUpiId();
+      const note = encodeURIComponent(`Vargani ${v.receiptNo || ''} - ${v.name || ''}`);
+      const upiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(DEFAULT_MANDAL_UPI_NAME)}&am=${amount}&cu=INR&tn=${note}`;
+
+      const msg =
+        `🙏 नमस्कार ${v.name || 'सदस्य'},\n` +
+        `*सिंधुदुर्ग मित्र मंडळ ट्रस्ट (अहमदाबाद)* ची वार्षिक वर्गणी ऑनलाइन भरण्यासाठी खालील तपशील वापरा:\n\n` +
+        `🧾 *पावती क्र.:* ${v.receiptNo || '-'}\n` +
+        `💰 *एकूण रक्कम:* ₹${amount}\n` +
+        `📱 *UPI ID:* ${upiId}\n\n` +
+        `👇 *डायरेक्ट पेमेंट लिंक (GPay / PhonePe / Paytm):*\n${upiLink}\n\n` +
+        `पेमेंट झाल्यावर कृपया *स्क्रीनशॉट किंवा १२ अंकी UTR नंबर* येथे पाठवा, जेणेकरून तुम्हाला डिजिटल पावती व हळदीकुंकू पास पाठवता येईल.`;
+
+      v.visitStatus = v.visitStatus || 'Online Link Sent';
+      v.updatedAt = Date.now();
+      saveState();
+      renderAll();
+
+      openMemberWhatsAppMessage(mob10, msg);
+      showToast(`💬 ${v.name} यांना UPI पेमेंट लिंक WhatsApp वर उघडली आहे.`);
+    }
+
+    function openMarkOnlinePaidModal(varganiId) {
+      const v = (state.registrations.vargani || []).find(x => x.id === varganiId);
+      if (!v) return;
+      const parts = getVarganiParts(v);
+
+      const bodyHtml = `
+        <div class="space-y-3 text-xs">
+          <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200">
+            <div class="font-bold text-navy">${esc(v.name)} (${esc(v.receiptNo || '-')})</div>
+            <div class="text-emerald-800 font-semibold mt-0.5">रक्कम: ${formatINR(parts.totalAmt)} • पास: ${parts.totalPasses}</div>
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 mb-1">१२ अंकी UTR / Transaction ID *</label>
+            <input id="online-utr-input" type="text" maxlength="25" value="${esc(v.utrNo || '')}"
+              placeholder="उदा. 402198765432"
+              class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg font-mono" />
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 mb-1">शेरा (Optional)</label>
+            <input id="online-remark-input" type="text" value="${esc(v.onlineRemark || '')}"
+              placeholder="उदा. GPay स्क्रीनशॉट तपासला"
+              class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-navy cursor-pointer">
+            <input id="online-send-wa-chk" type="checkbox" checked class="rounded border-gray-300" />
+            <span>सेव्ह झाल्यावर लगेच डिजिटल पावती WhatsApp वर पाठवा</span>
+          </label>
+        </div>
+      `;
+
+      showEditModal('✔ Mark Paid (Online / UPI)', bodyHtml, () => {
+        const utr = requireInput('online-utr-input', 'UTR / Transaction ID');
+        if (!utr) return;
+        const remark = (document.getElementById('online-remark-input')?.value || '').trim();
+        const sendWa = !!document.getElementById('online-send-wa-chk')?.checked;
+
+        v.status = 'Paid';
+        v.mode = 'UPI';
+        v.utrNo = utr;
+        v.onlineRemark = remark;
+        v.visitStatus = 'Completed';
+        v.verifiedBy = userSession.name || userSession.role || 'कार्यकर्ता';
+        v.paidAt = new Date().toLocaleDateString('mr-IN');
+        v.updatedAt = Date.now();
+
+        saveState();
+        closeEditModal();
+        renderAll();
+        showToast(`✔ ${v.name} यांची वर्गणी Online (UPI) जमा झाली!`);
+
+        if (sendWa && normMobile10(v.mobile).length === 10) {
+          const receiptMsg =
+            `✅ *डिजिटल वर्गणी पावती — सिंधुदुर्ग मित्र मंडळ ट्रस्ट*\n\n` +
+            `🙏 नमस्कार ${v.name},\n` +
+            `तुमची ऑनलाइन वर्गणी प्राप्त झाली आहे.\n\n` +
+            `🧾 *पावती क्र.:* ${v.receiptNo || '-'}\n` +
+            `💰 *रक्कम:* ₹${parts.totalAmt} (UPI)\n` +
+            `🔢 *UTR / Ref No.:* ${utr}\n` +
+            `🎟️ *हळदीकुंकू पास:* ${parts.totalPasses}\n` +
+            `📅 *दिनांक:* ${v.paidAt}\n\n` +
+            `धन्यवाद! 🙏`;
+          openMemberWhatsAppMessage(v.mobile, receiptMsg);
+        }
+      });
+    }
+
+    function openReassignVarganiModal(varganiId) {
+      const v = (state.registrations.vargani || []).find(x => x.id === varganiId);
+      if (!v) return;
+
+      const kList = (state.karyakartas || []).filter(k => k && k.name);
+      const kOptions = kList.map(k => {
+        const sel = String(v.receiverName || '').trim() === String(k.name).trim() ? 'selected' : '';
+        return `<option value="${esc(k.name)}" ${sel}>${esc(k.name)}${k.area ? ' (' + esc(k.area) + ')' : ''}</option>`;
+      }).join('');
+
+      const bodyHtml = `
+        <div class="space-y-3 text-xs">
+          <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200">
+            <div class="font-bold text-navy">${esc(v.name)}</div>
+            <div class="text-[11px] text-gray-600">सध्याचे कार्यकर्ता: <strong>${esc(v.receiverName || 'नेमलेले नाही')}</strong></div>
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 mb-1">फॉलो-अप स्टेटस (Tag)</label>
+            <select id="ra-visit-status" class="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg">
+              <option value="Visit Pending" ${v.visitStatus === 'Visit Pending' ? 'selected' : ''}>⏳ Visit Pending (भेट बाकी)</option>
+              <option value="Online Link Sent" ${v.visitStatus === 'Online Link Sent' ? 'selected' : ''}>📲 Online Link Sent</option>
+              <option value="Not Available" ${v.visitStatus === 'Not Available' ? 'selected' : ''}>🏠 घरी नव्हते (Follow-up)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 mb-1">दुसऱ्या कार्यकर्त्याला Assign करा (Re-assign)</label>
+            <select id="ra-karyakarta" class="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg">
+              <option value="">-- कार्यकर्ता निवडा --</option>
+              ${kOptions}
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 mb-1">नोंद / कारण (Note)</label>
+            <input id="ra-note" type="text" value="${esc(v.followUpNote || '')}"
+              placeholder="उदा. मी जाऊ शकलो नाही, कृपया रविवारी भेट द्या"
+              class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
+          </div>
+        </div>
+      `;
+
+      showEditModal('🔄 Visit Pending / Re-assign करा', bodyHtml, () => {
+        const newStatus = document.getElementById('ra-visit-status')?.value || 'Visit Pending';
+        const newKrk = (document.getElementById('ra-karyakarta')?.value || '').trim();
+        const note = (document.getElementById('ra-note')?.value || '').trim();
+
+        v.visitStatus = newStatus;
+        if (newKrk) v.receiverName = newKrk;
+        v.followUpNote = note;
+        v.updatedAt = Date.now();
+
+        saveState();
+        closeEditModal();
+        renderAll();
+        showToast(`✔ स्टेटस '${newStatus}' अपडेट झाले${newKrk ? ' • ' + newKrk + ' यांना Assign केले' : ''}`);
+      });
+    }
