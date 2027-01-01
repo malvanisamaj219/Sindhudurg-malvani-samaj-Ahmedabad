@@ -678,6 +678,18 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
         },
         postEventReview: { ...def.postEventReview, ...(remoteData.postEventReview || {}), ...(state.postEventReview || {}) }
       };
+      // CRITICAL FIX: Sync merged top-level arrays BACK into active sammelan so ensureMultiSammelanState never overwrites them with stale remote sammelans[]
+      if (Array.isArray(state.sammelans) && state.sammelans.length > 0) {
+        const activeSam = state.sammelans.find(s => s && s.id === state.activeSammelanId) || state.sammelans[0];
+        if (activeSam) {
+          activeSam.registrations = state.registrations;
+          activeSam.budget = state.budget;
+          activeSam.karyakartaDeposits = state.karyakartaDeposits;
+          activeSam.tasks = state.tasks;
+          activeSam.runSheet = state.runSheet;
+          activeSam.postEventReview = state.postEventReview;
+        }
+      }
       resolveDuplicateNumbersInState();
       ensureAllPassCodes();
     }
