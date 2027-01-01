@@ -670,6 +670,28 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
         honouredSeniorKeys: { ...(remoteData.honouredSeniorKeys || {}), ...(state.honouredSeniorKeys || {}) },
         karyakartaDeposits: mergeById(remoteData.karyakartaDeposits, state.karyakartaDeposits, deletedSet),
         escalations: mergeById(remoteData.escalations, state.escalations, deletedSet),
+        deletedRecordsArchive: (() => {
+          const map = new Map();
+          const addArr = (arr) => (Array.isArray(arr) ? arr : []).forEach(item => {
+            if (!item) return;
+            const k = item.archiveId || item.id;
+            if (k && !map.has(k)) map.set(k, item);
+          });
+          addArr(state.deletedRecordsArchive);
+          addArr(remoteData.deletedRecordsArchive);
+          return Array.from(map.values()).slice(0, 500);
+        })(),
+        deletedMemberArchive: (() => {
+          const map = new Map();
+          const addArr = (arr) => (Array.isArray(arr) ? arr : []).forEach(item => {
+            if (!item) return;
+            const k = item.archiveId || item.id;
+            if (k && !map.has(k)) map.set(k, item);
+          });
+          addArr(state.deletedMemberArchive);
+          addArr(remoteData.deletedMemberArchive);
+          return Array.from(map.values()).slice(0, 500);
+        })(),
         budget: {
           ...def.budget,
           ...remoteBudget,
@@ -757,7 +779,9 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
         orgLeadership: state.orgLeadership,
         sammelans: state.sammelans,
         activeSammelanId: state.activeSammelanId,
-        deletedIds: state.deletedIds
+        deletedIds: state.deletedIds,
+        deletedRecordsArchive: state.deletedRecordsArchive,
+        deletedMemberArchive: state.deletedMemberArchive
       });
     }
 
