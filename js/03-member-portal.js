@@ -2458,6 +2458,7 @@
         saveState();
         renderAll();
         showToast(`✔ वर्गणी (${formatINR(baseAmt + haldiAmount)}) '${receiverName}' यांच्याकडे Confirm साठी पाठवली आहे!`);
+        if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
       } else {
         const purpose = (document.getElementById('mpay-purpose')?.value || 'सामान्य देणगी').trim();
         if (!Array.isArray(state.registrations.donations)) state.registrations.donations = [];
@@ -2482,5 +2483,6 @@
         saveState();
         renderAll();
         showToast(`✔ देणगी (${formatINR(baseAmt)}) '${receiverName}' यांच्याकडे Confirm साठी पाठवली आहे!`);
+        if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
       }
     }

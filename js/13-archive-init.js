@@ -507,9 +507,57 @@
             }
           </section>
 
+          <section class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-3">
+            <h3 class="text-sm font-bold text-amber-950">2. प्रलंबित वर्गणी / देणगी Confirm करा (${pendingVargani.length + pendingDonations.length})</h3>
+            ${pendingVargani.length === 0 && pendingDonations.length === 0
+              ? `<p class="text-xs text-gray-600 bg-white p-3 rounded-lg border border-amber-100">✔ तुमच्याकडे कोणतीही बाकी (Pending) वर्गणी किंवा देणगी नोंद नाही.</p>`
+              : `<div class="space-y-2">
+                  ${pendingVargani.map(v => {
+                    const parts = getVarganiParts(v);
+                    return `
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-white border border-amber-200 text-xs">
+                        <div>
+                          <div class="font-bold text-navy">${esc(v.name)} <span class="font-mono text-[11px] text-gray-500">(${esc(v.receiptNo || '-')})</span> ${v.submittedByMember ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">📲 Member कडून</span>' : ''}</div>
+                          <div class="text-[11px] text-gray-600">वर्गणी: <strong>${formatINR(parts.totalAmt)}</strong> • 📱 ${esc(v.mobile || '-')}${v.utrNo ? ' • <span class="font-mono text-emerald-700 font-semibold">UTR: ' + esc(v.utrNo) + '</span>' : ''}</div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <select id="kpc-mode-${esc(v.id)}" class="px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg">
+                            <option value="Cash" ${v.mode !== 'UPI' ? 'selected' : ''}>💵 Cash</option>
+                            <option value="UPI" ${v.mode === 'UPI' ? 'selected' : ''}>📱 UPI</option>
+                          </select>
+                          <button type="button" onclick="confirmPendingVarganiPayment('${esc(v.id)}')"
+                            class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700">
+                            ✔ Confirm Paid
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                  ${pendingDonations.map(d => `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-white border border-amber-200 text-xs">
+                      <div>
+                        <div class="font-bold text-navy">${esc(d.name)} <span class="text-[11px] text-amber-800">(देणगी • ${esc(d.receiptNo || '-')})</span> ${d.submittedByMember ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">📲 Member कडून</span>' : ''}</div>
+                        <div class="text-[11px] text-gray-600">रक्कम: <strong>${formatINR(d.amount)}</strong>${d.purpose ? ' • ' + esc(d.purpose) : ''} • 📱 ${esc(d.mobile || '-')}${d.utrNo ? ' • <span class="font-mono text-emerald-700 font-semibold">UTR: ' + esc(d.utrNo) + '</span>' : ''}</div>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <select id="kpc-dmode-${esc(d.id)}" class="px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg">
+                          <option value="Cash" ${d.mode !== 'UPI' ? 'selected' : ''}>💵 Cash</option>
+                          <option value="UPI" ${d.mode === 'UPI' ? 'selected' : ''}>📱 UPI</option>
+                        </select>
+                        <button type="button" onclick="confirmPendingDonationPayment('${esc(d.id)}')"
+                          class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700">
+                          ✔ Confirm Paid
+                        </button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>`
+            }
+          </section>
+
           <section class="rounded-xl border border-stone-200 bg-white p-4 sm:p-5 space-y-3.5 shadow-xs">
             <div>
-              <h3 class="text-sm font-bold text-navy">2. नोंदणीकृत सदस्याकडून वर्गणी पेमेंट घ्या (Receive Payment)</h3>
+              <h3 class="text-sm font-bold text-navy">3. नोंदणीकृत सदस्याकडून वर्गणी पेमेंट घ्या (Receive Payment)</h3>
               <p class="text-[11px] text-gray-500">नोंदणीकृत सदस्य यादीतून नाव निवडा, पेमेंट मोड (Cash/UPI) निवडा आणि Confirm करा.</p>
             </div>
 
@@ -571,54 +619,6 @@
                 ✔ Payment Received व पावती तयार करा
               </button>
             </div>
-          </section>
-
-          <section class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-3">
-            <h3 class="text-sm font-bold text-amber-950">3. प्रलंबित वर्गणी / देणगी Confirm करा (${pendingVargani.length + pendingDonations.length})</h3>
-            ${pendingVargani.length === 0 && pendingDonations.length === 0
-              ? `<p class="text-xs text-gray-600 bg-white p-3 rounded-lg border border-amber-100">✔ तुमच्याकडे कोणतीही बाकी (Pending) वर्गणी किंवा देणगी नोंद नाही.</p>`
-              : `<div class="space-y-2">
-                  ${pendingVargani.map(v => {
-                    const parts = getVarganiParts(v);
-                    return `
-                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-white border border-amber-200 text-xs">
-                        <div>
-                          <div class="font-bold text-navy">${esc(v.name)} <span class="font-mono text-[11px] text-gray-500">(${esc(v.receiptNo || '-')})</span> ${v.submittedByMember ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">📲 Member कडून</span>' : ''}</div>
-                          <div class="text-[11px] text-gray-600">वर्गणी: <strong>${formatINR(parts.totalAmt)}</strong> • 📱 ${esc(v.mobile || '-')}${v.utrNo ? ' • <span class="font-mono text-emerald-700 font-semibold">UTR: ' + esc(v.utrNo) + '</span>' : ''}</div>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                          <select id="kpc-mode-${esc(v.id)}" class="px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg">
-                            <option value="Cash" ${v.mode !== 'UPI' ? 'selected' : ''}>💵 Cash</option>
-                            <option value="UPI" ${v.mode === 'UPI' ? 'selected' : ''}>📱 UPI</option>
-                          </select>
-                          <button type="button" onclick="confirmPendingVarganiPayment('${esc(v.id)}')"
-                            class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700">
-                            ✔ Confirm Paid
-                          </button>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                  ${pendingDonations.map(d => `
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-white border border-amber-200 text-xs">
-                      <div>
-                        <div class="font-bold text-navy">${esc(d.name)} <span class="text-[11px] text-amber-800">(देणगी • ${esc(d.receiptNo || '-')})</span> ${d.submittedByMember ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">📲 Member कडून</span>' : ''}</div>
-                        <div class="text-[11px] text-gray-600">रक्कम: <strong>${formatINR(d.amount)}</strong>${d.purpose ? ' • ' + esc(d.purpose) : ''} • 📱 ${esc(d.mobile || '-')}${d.utrNo ? ' • <span class="font-mono text-emerald-700 font-semibold">UTR: ' + esc(d.utrNo) + '</span>' : ''}</div>
-                      </div>
-                      <div class="flex items-center gap-2 shrink-0">
-                        <select id="kpc-dmode-${esc(d.id)}" class="px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg">
-                          <option value="Cash" ${d.mode !== 'UPI' ? 'selected' : ''}>💵 Cash</option>
-                          <option value="UPI" ${d.mode === 'UPI' ? 'selected' : ''}>📱 UPI</option>
-                        </select>
-                        <button type="button" onclick="confirmPendingDonationPayment('${esc(d.id)}')"
-                          class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700">
-                          ✔ Confirm Paid
-                        </button>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>`
-            }
           </section>
 
           <section class="rounded-xl border border-stone-200 bg-white p-4 space-y-2.5">
