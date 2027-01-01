@@ -6224,7 +6224,7 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
           const def = getDefaultState();
           let safePage = Number(parsed.currentPage) || 1;
           if (safePage === 7) safePage = 5;
-          else if (safePage < 1 || safePage > 6) safePage = 1;
+          else if (safePage < 1 || safePage > 8) safePage = 1;
           return {
             ...def,
             ...parsed,
@@ -6463,6 +6463,7 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
       if (isKaryakartaRole()) {
         return [
           { id: 1, title: 'सदस्य Approval व यादी', sub: 'Approval' },
+          { id: 8, title: 'पेमेंट कन्फर्मेशन', sub: 'Payments' },
           { id: 3, title: 'नोंदणी व यादी', sub: 'Registrations' },
           { id: 5, title: 'लाणी QR स्कॅनर', sub: 'Lani QR' },
           { id: 6, title: 'सभा व ठराव (MOM)', sub: 'MOM' }
@@ -6485,11 +6486,12 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
       const visiblePages = getVisiblePages();
 
       const PAGE_ICONS = isKaryakartaRole()
-        ? { 1: '✅', 3: '📝', 5: '📷', 6: '📜' }
+        ? { 1: '✅', 8: '💳', 3: '📝', 5: '📷', 6: '📜' }
         : isKhajindarRole()
           ? { 1: '✅', 3: '📝', 4: '💰', 6: '📊' }
           : { 1: '👥', 2: '🏛️', 3: '📝', 4: '💰', 5: '📷', 6: '📊' };
       const pendingMemCount = canVerifyMembers() ? getPendingMemberAccountsCount() : 0;
+      const pendingPayCount = isKaryakartaRole() ? getPendingPaymentConfirmationCount() : 0;
 
       desktopNav.innerHTML = visiblePages.map((p, idx) => {
         const active = state.currentPage === p.id;
@@ -6497,7 +6499,9 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
         const dispNum = (isKaryakartaRole() || isKhajindarRole()) ? (idx + 1) : p.id;
         const badge = (p.id === 1 && pendingMemCount > 0)
           ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-amber-950 shrink-0">${pendingMemCount}</span>`
-          : `<span class="text-[10px] uppercase tracking-wider shrink-0 ${active ? 'text-amber-200' : 'text-gray-400'}">${p.sub.split(' ')[0]}</span>`;
+          : (p.id === 8 && pendingPayCount > 0)
+            ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400 text-emerald-950 shrink-0">${pendingPayCount}</span>`
+            : `<span class="text-[10px] uppercase tracking-wider shrink-0 ${active ? 'text-amber-200' : 'text-gray-400'}">${p.sub.split(' ')[0]}</span>`;
         return `
           <button type="button" onclick="goToPage(${p.id})" title="${esc(p.title)} (${esc(p.sub)})"
             class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition flex items-center justify-between gap-2 ${
@@ -6521,7 +6525,9 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
         const icon = PAGE_ICONS[p.id] || '•';
         const mBadge = (p.id === 1 && pendingMemCount > 0)
           ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-amber-950">${pendingMemCount}</span>`
-          : '';
+          : (p.id === 8 && pendingPayCount > 0)
+            ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400 text-emerald-950">${pendingPayCount}</span>`
+            : '';
         return `
           <button type="button" onclick="goToPage(${p.id})"
             class="px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition flex items-center gap-1.5 ${
@@ -6616,7 +6622,7 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
       }
 
       if (isKaryakartaRole()) {
-        const allowedIds = [1, 3, 5, 6];
+        const allowedIds = [1, 3, 5, 6, 8];
         if (!allowedIds.includes(state.currentPage)) {
           state.currentPage = 1;
         }
@@ -6640,6 +6646,7 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
         case 4: container.innerHTML = renderPage5Budget(); break;
         case 5: container.innerHTML = renderPage7LaniScannerModule(); break;
         case 6: container.innerHTML = renderPage6SammelansAndAudit(); break;
+        case 8: container.innerHTML = renderPage8KaryakartaPaymentConfirmation(); break;
         default: container.innerHTML = renderPage1MemberDirectory(); break;
       }
       if (window._triggerPageAnim) {
@@ -17781,3 +17788,338 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
         fetchLatestFromDriveBeforeCreate().catch(() => {});
       }
     });
+// ==================== KARYAKARTA PAYMENT CONFIRMATION TAB (PAGE 8) ====================
+    let payConfirmMemberFilter = '';
+
+    function getPendingPaymentConfirmationCount() {
+      const feeCount = (state.memberAccounts || []).filter(m => m && isFeeConfirmationForMe(m)).length;
+      const pendingVargani = getVisibleVargani().filter(v => v && v.status !== 'Paid').length;
+      const pendingDon = getVisibleDonations().filter(d => d && d.status !== 'Paid').length;
+      return feeCount + pendingVargani + pendingDon;
+    }
+
+    function onPayConfirmMemberSelect(profileId) {
+      const profiles = Array.isArray(state.memberProfiles) ? state.memberProfiles : [];
+      const p = profiles.find(x => String(x.id) === String(profileId));
+      const nameEl = document.getElementById('kpc-name');
+      const mobEl = document.getElementById('kpc-mobile');
+      const famEl = document.getElementById('kpc-family');
+      if (!p) return;
+      if (nameEl) nameEl.value = p.fullName || p.name || '';
+      if (mobEl) mobEl.value = normMobile10(p.mobile || '');
+      if (famEl) {
+        const famCnt = 1 + (Array.isArray(p.familyMembers) ? p.familyMembers.length : 0);
+        famEl.value = String(Math.max(1, famCnt));
+      }
+    }
+
+    async function receiveRegisteredMemberVarganiPayment() {
+      const name = requireInput('kpc-name', 'सदस्याचे पूर्ण नाव');
+      if (!name) return;
+      const mobile = normMobile10(document.getElementById('kpc-mobile')?.value || '');
+      if (!mobile || mobile.length !== 10) {
+        showToast('कृपया वैध १० अंकी मोबाईल नंबर टाका.', true);
+        document.getElementById('kpc-mobile')?.focus();
+        return;
+      }
+      const varganiAmount = Math.max(0, Number(document.getElementById('kpc-amount')?.value) || 0);
+      const extraPasses = Math.max(0, Math.floor(Number(document.getElementById('kpc-extra-passes')?.value) || 0));
+      const familyCount = Math.max(1, Math.floor(Number(document.getElementById('kpc-family')?.value) || 1));
+      const mode = document.getElementById('kpc-mode')?.value || 'Cash';
+      const remark = (document.getElementById('kpc-remark')?.value || '').trim();
+
+      if (varganiAmount <= 0) {
+        showToast('कृपया योग्य वर्गणी रक्कम (₹) टाका.', true);
+        return;
+      }
+
+      await fetchLatestFromDriveBeforeCreate();
+      if (!Array.isArray(state.registrations.vargani)) state.registrations.vargani = [];
+
+      const receiptNo = getNextVarganiReceiptNo();
+      const totalPasses = 1 + extraPasses;
+      const takenPasses = new Set();
+      const passCodes = [];
+      for (let i = 0; i < totalPasses; i++) {
+        const code = getNextPassCode(takenPasses);
+        takenPasses.add(code.toUpperCase());
+        passCodes.push(code);
+      }
+
+      const nowTs = Date.now();
+      const haldiAmount = extraPasses * EXTRA_HALDI_PASS_RATE;
+      const newRec = {
+        id: uid('V'),
+        receiptNo,
+        name,
+        mobile,
+        familyCount,
+        varganiAmount,
+        extraHaldiPasses: extraPasses,
+        haldiAmount,
+        amount: varganiAmount + haldiAmount,
+        mode,
+        status: 'Paid',
+        receiverName: userSession.name || 'कार्यकर्ता',
+        remark,
+        passCodes,
+        laniClaims: {},
+        date: new Date().toLocaleDateString('mr-IN'),
+        createdAt: nowTs,
+        updatedAt: nowTs
+      };
+
+      state.registrations.vargani.push(newRec);
+      recordUsedNumbersFromState();
+      saveState();
+      renderAll();
+      showToast(`✔ ${name} यांचे ${formatINR(newRec.amount)} (${mode}) पेमेंट Confirm झाले! पावती क्र.: ${receiptNo}`);
+    }
+
+    function confirmPendingVarganiPayment(varganiId) {
+      const rec = (state.registrations.vargani || []).find(v => v.id === varganiId);
+      if (!rec) return;
+      const modeSel = document.getElementById(`kpc-mode-${varganiId}`);
+      if (modeSel && modeSel.value) rec.mode = modeSel.value;
+      rec.status = 'Paid';
+      rec.receiverName = rec.receiverName || userSession.name || 'कार्यकर्ता';
+      rec.date = new Date().toLocaleDateString('mr-IN');
+      rec.updatedAt = Date.now();
+
+      const parts = getVarganiParts(rec);
+      if (!Array.isArray(rec.passCodes)) rec.passCodes = [];
+      const taken = new Set(rec.passCodes.map(c => String(c || '').toUpperCase()));
+      while (rec.passCodes.length < parts.totalPasses) {
+        const code = getNextPassCode(taken);
+        taken.add(code.toUpperCase());
+        rec.passCodes.push(code);
+      }
+
+      recordUsedNumbersFromState();
+      saveState();
+      renderAll();
+      showToast(`✔ ${rec.name} यांची ${formatINR(parts.totalAmt)} वर्गणी Confirm (Paid) झाली!`);
+    }
+
+    function confirmPendingDonationPayment(donationId) {
+      const rec = (state.registrations.donations || []).find(d => d.id === donationId);
+      if (!rec) return;
+      const modeSel = document.getElementById(`kpc-dmode-${donationId}`);
+      if (modeSel && modeSel.value) rec.mode = modeSel.value;
+      rec.status = 'Paid';
+      rec.receiverName = rec.receiverName || userSession.name || 'कार्यकर्ता';
+      rec.date = new Date().toLocaleDateString('mr-IN');
+      rec.updatedAt = Date.now();
+      saveState();
+      renderAll();
+      showToast(`✔ ${rec.name} यांची ${formatINR(rec.amount)} देणगी Confirm (Paid) झाली!`);
+    }
+
+    function renderPage8KaryakartaPaymentConfirmation() {
+      const mList = Array.isArray(state.memberAccounts) ? state.memberAccounts : [];
+      const pendingFeeList = mList.filter(m => m && isFeeConfirmationForMe(m));
+
+      const myVargani = getVisibleVargani();
+      const pendingVargani = myVargani.filter(v => v && v.status !== 'Paid');
+      const paidVargani = myVargani.filter(v => v && v.status === 'Paid');
+      const pendingDonations = getVisibleDonations().filter(d => d && d.status !== 'Paid');
+
+      const profiles = Array.isArray(state.memberProfiles) ? state.memberProfiles : [];
+      const q = payConfirmMemberFilter.trim().toLowerCase();
+      const filteredProfiles = q
+        ? profiles.filter(p =>
+            String(p.fullName || p.name || '').toLowerCase().includes(q) ||
+            String(p.mobile || '').includes(q) ||
+            String(p.membershipId || '').toLowerCase().includes(q)
+          )
+        : profiles;
+
+      const myStats = getKaryakartaStats(userSession.name || '');
+
+      return `
+        <div class="space-y-5">
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-navy">💳 पेमेंट कन्फर्मेशन (Payment Confirmation)</h2>
+              <p class="text-xs text-gray-600 mt-0.5">नोंदणीकृत सदस्यांकडून वर्गणी / नवीन सदस्य फी स्वीकारून त्वरित Confirm करा.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs font-semibold">
+              <span class="px-3 py-1 rounded-full bg-white border border-navy/20 text-navy">एकूण संकलन: ${formatINR(myStats.collected)}</span>
+              <span class="px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800">📱 UPI: ${formatINR(myStats.upiPaid)}</span>
+              <span class="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-900">💵 Cash: ${formatINR(myStats.cashPaid)}</span>
+            </div>
+          </div>
+
+          <section class="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
+            <h3 class="text-sm font-bold text-blue-950">1. नवीन सदस्य फी Confirmation (${pendingFeeList.length})</h3>
+            ${pendingFeeList.length === 0
+              ? `<p class="text-xs text-gray-600 bg-white p-3 rounded-lg border border-blue-100">✔ सध्या कोणतेही प्रलंबित नवीन सदस्य फी पेमेंट नाही.</p>`
+              : `<div class="space-y-2">
+                  ${pendingFeeList.map(m => `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-lg bg-white border border-blue-200 text-xs">
+                      <div>
+                        <div class="font-bold text-navy text-sm">${esc(m.name || 'सदस्य')} — <span class="text-emerald-700">${formatINR(m.feeAmount || 0)}</span> (${esc(m.feeMode || 'Cash')})</div>
+                        <div class="text-[11px] text-gray-600 mt-0.5">📱 ${esc(m.mobile || '-')}${m.area ? ' • 📍 ' + esc(m.area) : ''}${m.feeRef ? ' • Ref: ' + esc(m.feeRef) : ''}</div>
+                      </div>
+                      <div class="flex flex-wrap gap-1.5 shrink-0">
+                        <button type="button" onclick="confirmMemberFeePayment('${esc(m.id)}')"
+                          class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700">
+                          ✔ Payment Received
+                        </button>
+                        <button type="button" onclick="rejectMemberFeePayment('${esc(m.id)}')"
+                          class="px-2.5 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg hover:bg-amber-100">
+                          ↩ नाकारा
+                        </button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>`
+            }
+          </section>
+
+          <section class="rounded-xl border border-stone-200 bg-white p-4 sm:p-5 space-y-3.5 shadow-xs">
+            <div>
+              <h3 class="text-sm font-bold text-navy">2. नोंदणीकृत सदस्याकडून वर्गणी पेमेंट घ्या (Receive Payment)</h3>
+              <p class="text-[11px] text-gray-500">नोंदणीकृत सदस्य यादीतून नाव निवडा, पेमेंट मोड (Cash/UPI) निवडा आणि Confirm करा.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">नोंदणीकृत सदस्य शोधा (Search Member)</label>
+                <input type="text" value="${esc(payConfirmMemberFilter)}" placeholder="नाव, मोबाईल किंवा Membership ID..."
+                  oninput="payConfirmMemberFilter = this.value; renderAll();"
+                  class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">सदस्य निवडा (${filteredProfiles.length})</label>
+                <select onchange="onPayConfirmMemberSelect(this.value)" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                  <option value="">-- नोंदणीकृत सदस्य निवडा --</option>
+                  ${filteredProfiles.map(p => `
+                    <option value="${esc(p.id)}">${esc(p.fullName || p.name || '-')} (${esc(normMobile10(p.mobile || ''))})${p.area ? ' - ' + esc(p.area) : ''}</option>
+                  `).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs pt-2 border-t border-stone-100">
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">सदस्याचे नाव *</label>
+                <input id="kpc-name" type="text" placeholder="पूर्ण नाव" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">मोबाईल नंबर *</label>
+                <input id="kpc-mobile" type="tel" placeholder="१० अंकी मोबाईल नंबर" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">कुटुंब व्यक्ती (Headcount)</label>
+                <input id="kpc-family" type="number" min="1" value="1" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">वर्गणी रक्कम (₹) *</label>
+                <input id="kpc-amount" type="number" min="1" value="500" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">अतिरिक्त लाणी पास (₹50/पास)</label>
+                <input id="kpc-extra-passes" type="number" min="0" value="0" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">पेमेंट पद्धत (Mode) *</label>
+                <select id="kpc-mode" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                  <option value="Cash">💵 रोख (Cash)</option>
+                  <option value="UPI">📱 UPI (GPay / PhonePe)</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-3">
+                <label class="block font-semibold text-gray-700 mb-1">UTR / शेरा (Optional)</label>
+                <input id="kpc-remark" type="text" placeholder="UPI UTR नंबर किंवा शेरा" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="button" onclick="receiveRegisteredMemberVarganiPayment()"
+                class="w-full sm:w-auto px-5 py-2.5 text-sm font-bold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 shadow-xs">
+                ✔ Payment Received व पावती तयार करा
+              </button>
+            </div>
+          </section>
+
+          <section class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-3">
+            <h3 class="text-sm font-bold text-amber-950">3. प्रलंबित वर्गणी / देणगी Confirm करा (${pendingVargani.length + pendingDonations.length})</h3>
+            ${pendingVargani.length === 0 && pendingDonations.length === 0
+              ? `<p class="text-xs text-gray-600 bg-white p-3 rounded-lg border border-amber-100">✔ तुमच्याकडे कोणतीही बाकी (Pending) वर्गणी किंवा देणगी नोंद नाही.</p>`
+              : `<div class="space-y-2">
+                  ${pendingVargani.map(v => {
+                    const parts = getVarganiParts(v);
+                    return `
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-white border border-amber-200 text-xs">
+                        <div>
+                          <div class="font-bold text-navy">${esc(v.name)} <span class="font-mono text-[11px] text-gray-500">(${esc(v.receiptNo || '-')})</span></div>
+                          <div class="text-[11px] text-gray-600">वर्गणी: <strong>${formatINR(parts.totalAmt)}</strong> • 📱 ${esc(v.mobile || '-')}</div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <select id="kpc-mode-${esc(v.id)}" class="px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg">
+                            <option value="Cash" ${v.mode !== 'UPI' ? 'selected' : ''}>💵 Cash</option>
+                            <option value="UPI" ${v.mode === 'UPI' ? 'selected' : ''}>📱 UPI</option>
+                          </select>
+                          <button type="button" onclick="confirmPendingVarganiPayment('${esc(v.id)}')"
+                            class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700">
+                            ✔ Confirm Paid
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                  ${pendingDonations.map(d => `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-white border border-amber-200 text-xs">
+                      <div>
+                        <div class="font-bold text-navy">${esc(d.name)} <span class="text-[11px] text-amber-800">(देणगी • ${esc(d.receiptNo || '-')})</span></div>
+                        <div class="text-[11px] text-gray-600">रक्कम: <strong>${formatINR(d.amount)}</strong> • 📱 ${esc(d.mobile || '-')}</div>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <select id="kpc-dmode-${esc(d.id)}" class="px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg">
+                          <option value="Cash" ${d.mode !== 'UPI' ? 'selected' : ''}>💵 Cash</option>
+                          <option value="UPI" ${d.mode === 'UPI' ? 'selected' : ''}>📱 UPI</option>
+                        </select>
+                        <button type="button" onclick="confirmPendingDonationPayment('${esc(d.id)}')"
+                          class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700">
+                          ✔ Confirm Paid
+                        </button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>`
+            }
+          </section>
+
+          <section class="rounded-xl border border-stone-200 bg-white p-4 space-y-2.5">
+            <h3 class="text-sm font-bold text-navy">4. Confirm केलेली पेमेंट्स (${paidVargani.length})</h3>
+            ${paidVargani.length === 0
+              ? `<p class="text-xs text-gray-500">अद्याप कोणतीही Confirm केलेली पेमेंट नोंद नाही.</p>`
+              : `<div class="divide-y divide-stone-100 text-xs">
+                  ${paidVargani.slice().reverse().map(v => {
+                    const parts = getVarganiParts(v);
+                    return `
+                      <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div class="font-bold text-navy">${esc(v.name)} <span class="font-mono text-[11px] text-gray-500">(${esc(v.receiptNo || '-')})</span></div>
+                          <div class="text-[11px] text-gray-500">${esc(v.date || '-')} • ${v.mode === 'UPI' ? '📱 UPI' : '💵 Cash'} • <strong>${formatINR(parts.totalAmt)}</strong></div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <button type="button" onclick="openReceiptModal('${esc(v.id)}')"
+                            class="px-2.5 py-1 text-[11px] font-semibold text-white bg-navy rounded-lg hover:bg-navy-light">
+                            🧾 पावती
+                          </button>
+                          <button type="button" onclick="openHaldiPassModal('${esc(v.id)}')"
+                            class="px-2.5 py-1 text-[11px] font-semibold text-amber-950 bg-amber-100 border border-amber-300 rounded-lg hover:bg-amber-200">
+                            🎟️ पास (${parts.totalPasses})
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>`
+            }
+          </section>
+        </div>
+      `;
+    }
