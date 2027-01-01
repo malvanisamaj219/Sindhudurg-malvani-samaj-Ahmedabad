@@ -783,6 +783,7 @@
       saveState();
       renderAll();
       showToast(`✔ ₹${amt} फी तपशील '${acc.feeReceiverName}' यांच्याकडे Approval साठी पाठवला गेला!`);
+      setTimeout(() => { if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true); }, 300);
     }
 
     function resetMemberFeeSubmissionForEdit() {
@@ -1648,6 +1649,9 @@
         (mob10 && mob10.length === 10 && normMobile10(m.mobile) === mob10)
       );
       if (acc) {
+        if (acc.status === 'payment_pending' || acc.status === 'payment_submitted' || acc.status === 'pending') {
+          return false;
+        }
         openAlreadyRegisteredCardDirect(acc, trimmed);
         return true;
       }
@@ -1972,14 +1976,34 @@
     async function handleLoginSubmit() {
       if (selectedLoginRole === 'member' && memberPortalChoice === 'new') {
         const preVal = (document.getElementById('lmr-mobile')?.value || document.getElementById('login-karyakarta-name')?.value || '').trim();
-        if (checkAndRedirectIfAlreadyRegistered(preVal)) {
-          return;
+        const preMob10 = normMobile10(preVal);
+        if (preMob10 && preMob10.length === 10) {
+          await fetchLatestFromDriveBeforeCreate();
         }
-        if (!memberTermsAccepted) {
-          showMemberTermsPage();
-          const err = document.getElementById('member-tnc-error-msg');
-          if (err) err.classList.remove('hidden');
-          return;
+        const existingPreAcc = (Array.isArray(state.memberAccounts) ? state.memberAccounts : []).find(m =>
+          (m.membershipId && String(m.membershipId).trim().toUpperCase() === preVal.toUpperCase()) ||
+          (preMob10 && preMob10.length === 10 && normMobile10(m.mobile) === preMob10)
+        );
+        if (existingPreAcc) {
+          if (existingPreAcc.status === 'payment_pending' || existingPreAcc.status === 'payment_submitted') {
+            // Directly proceed to Fee Payment Gate without T&C or Already Registered redirect
+          } else if (existingPreAcc.status === 'pending') {
+            showMemberLoginStatusCard('pending', existingPreAcc, false);
+            return;
+          } else if (existingPreAcc.status === 'approved') {
+            openAlreadyRegisteredCardDirect(existingPreAcc, preVal);
+            return;
+          }
+        } else {
+          if (checkAndRedirectIfAlreadyRegistered(preVal)) {
+            return;
+          }
+          if (!memberTermsAccepted) {
+            showMemberTermsPage();
+            const err = document.getElementById('member-tnc-error-msg');
+            if (err) err.classList.remove('hidden');
+            return;
+          }
         }
       }
       const errEl = document.getElementById('login-error-msg');
@@ -2069,6 +2093,15 @@
           }
           if (acc.status === 'pending') {
             showMemberLoginStatusCard('pending', acc, false);
+            return;
+          }
+          if (acc.status === 'payment_pending' || acc.status === 'payment_submitted') {
+            memberModeTab = ''; newMemberFormOpen = false; regMemberEditMode = false;
+            userSession = { loggedIn: true, role: 'member', name: acc.name || 'सदस्य', mobile: normMobile10(acc.mobile) };
+            saveState(false);
+            saveUserSession();
+            applyLoginVisibility();
+            renderAll();
             return;
           }
           const pwdMob10 = normMobile10(pwd);
