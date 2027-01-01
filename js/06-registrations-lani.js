@@ -6,13 +6,13 @@
       const donCount = (state.registrations.donations || []).length;
       const activeTab = (tab === 'laniScanner') ? 'vargani' : tab;
       const tabs = [
-        { id: 'vargani', label: `वर्गणी (${getVisibleVargani().length})` },
-        { id: 'donations', label: `देणगी (${getVisibleDonations().length})` },
-        { id: 'regFees', label: `नोंदणी फी (${getVisibleRegFeeAccounts().length})` },
-        { id: 'students', label: `विद्यार्थी (${state.registrations.students.length})` },
-        { id: 'cultural', label: `सांस्कृतिक (${state.registrations.cultural.length})` },
-        { id: 'sweetDonors', label: `स्वीट बॅनर (${state.registrations.sweetDonors.length})` },
-        { id: 'seniorCitizens', label: `वरिष्ठ नागरिक (${getAutoAndManualSeniorCitizens().pending.length})` }
+        { id: 'vargani', label: `वर्गणी (${getVisibleVargani().length})`, bg: 'bg-orange-100', svg: `<svg class="w-7 h-7" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2"><path d="M14 17l7-7 13 7" fill="#86EFAC"/><rect x="9" y="17" width="28" height="21" rx="3.5" fill="#D97706"/><rect x="29" y="24" width="10" height="7" rx="2" fill="#F59E0B"/></svg>` },
+        { id: 'donations', label: `देणगी (${getVisibleDonations().length})`, bg: 'bg-rose-100', svg: `<svg class="w-7 h-7" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2"><path d="M24 38s-13-8.2-13-17.5A7.5 7.5 0 0 1 24 15a7.5 7.5 0 0 1 13 5.5C37 29.8 24 38 24 38z" fill="#FB7185"/></svg>` },
+        { id: 'regFees', label: `नोंदणी फी (${getVisibleRegFeeAccounts().length})`, bg: 'bg-cyan-100', svg: `<svg class="w-7 h-7" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2"><rect x="8" y="12" width="32" height="24" rx="3" fill="#FFFFFF"/><rect x="8" y="12" width="32" height="7" rx="2" fill="#38BDF8"/><path d="M14 27h10M14 31h6" stroke="#1E6F72"/></svg>` },
+        { id: 'students', label: `विद्यार्थी (${state.registrations.students.length})`, bg: 'bg-emerald-100', svg: `<svg class="w-7 h-7" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2"><path d="M24 12L6 20l18 8 18-8-18-8z" fill="#475569"/><path d="M13 23.5v8c0 3 5 5.5 11 5.5s11-2.5 11-5.5v-8" fill="#64748B"/></svg>` },
+        { id: 'cultural', label: `सांस्कृतिक (${state.registrations.cultural.length})`, bg: 'bg-purple-100', svg: `<svg class="w-7 h-7" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2"><path d="M10 13c5-2 11-2 16 0v10c0 6-4 10-8 11-4-1-8-5-8-11V13z" fill="#C4B5FD"/><path d="M22 17c5-2 11-2 16 0v10c0 6-4 10-8 11-4-1-8-5-8-11V17z" fill="#FDE047"/></svg>` },
+        { id: 'sweetDonors', label: `स्वीट बॅनर (${state.registrations.sweetDonors.length})`, bg: 'bg-amber-100', svg: `<svg class="w-7 h-7" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2"><rect x="10" y="20" width="28" height="18" rx="2.5" fill="#FDE68A"/><rect x="8" y="14" width="32" height="7" rx="2" fill="#F59E0B"/><path d="M24 14v24" stroke="#B45309"/></svg>` },
+        { id: 'seniorCitizens', label: `वरिष्ठ नागरिक (${getAutoAndManualSeniorCitizens().pending.length})`, bg: 'bg-sky-100', svg: `<svg class="w-7 h-7" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2"><circle cx="24" cy="16" r="6" fill="#FDE68A"/><path d="M12 37c0-6.5 5.5-10 12-10s12 3.5 12 10" fill="#93C5FD"/></svg>` }
       ];
 
       let contentHtml = '';
@@ -37,16 +37,19 @@
             <button type="button" onclick="openPrintOptionsModal(state.regSubTab || 'vargani')" class="px-3.5 py-2 text-xs font-semibold text-white bg-navy rounded-full hover:bg-navy-light shadow-xs transition">🖨️ डेटा प्रिंट करा</button>
           </div>
 
-          <!-- REFERENCE-STYLE ROUNDED PILL SUB-TABS -->
-          <div class="flex overflow-x-auto no-scrollbar gap-2 py-1">
+          <!-- MODERN APP-TILE SUB-TABS GRID -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3">
             ${tabs.map(t => `
               <button type="button" onclick="setRegSubTab('${t.id}')"
-                class="shrink-0 whitespace-nowrap px-4 py-2 text-xs sm:text-sm rounded-full transition ${
+                class="ufx-card group flex flex-col items-center justify-center text-center p-3 rounded-2xl border-2 transition ${
                   activeTab === t.id
-                    ? 'bg-navy text-white font-semibold shadow-sm'
-                    : 'bg-[#F5F1EC] text-gray-700 hover:bg-[#EAE3DA] font-medium'
+                    ? 'border-navy bg-navy-subtle/70 shadow-md ring-2 ring-navy/20'
+                    : 'border-stone-200/80 bg-white hover:border-navy/40 hover:shadow-sm shadow-xs'
                 }">
-                ${t.label}
+                <div class="w-12 h-12 rounded-full ${t.bg} flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                  ${t.svg}
+                </div>
+                <span class="text-[11px] sm:text-xs font-bold text-navy leading-tight">${t.label}</span>
               </button>
             `).join('')}
           </div>

@@ -1290,15 +1290,55 @@
 
           ${renderMemberDirectory()}
 
-          <!-- QUICK JUMP ACTIONS -->
-          <section class="rounded border border-gray-200 p-4 sm:p-5 bg-gray-50">
-            <h3 class="text-sm font-bold text-gray-800 mb-3">इतर विभागांवर थेट जा (Quick Navigation)</h3>
-            <div class="flex flex-wrap gap-2">
-              ${isAdminRole() ? `<button type="button" onclick="goToPage(2)" class="px-3 py-2 text-xs font-medium bg-white border border-gray-300 rounded hover:border-navy hover:text-navy">२. कमिटी रचना</button>` : ''}
-              <button type="button" onclick="goToPage(3)" class="px-3 py-2 text-xs font-medium bg-white border border-gray-300 rounded hover:border-navy hover:text-navy">📝 नोंदणी व यादी (वर्गणी / देणगी / विद्यार्थी)</button>
-              ${isKhajindarOrAdmin() ? `<button type="button" onclick="goToPage(4)" class="px-3 py-2 text-xs font-semibold text-white bg-navy rounded hover:bg-navy-light">💰 अंदाजपत्रक व हिशेब</button>` : ''}
-              ${!isKhajindarRole() ? `<button type="button" onclick="goToPage(5)" class="px-3 py-2 text-xs font-medium bg-white border border-gray-300 rounded hover:border-navy hover:text-navy">📷 लाणी QR स्कॅनर</button>` : ''}
-              ${isKhajindarRole() ? `<button type="button" onclick="goToPage(6)" class="px-3 py-2 text-xs font-medium bg-white border border-gray-300 rounded hover:border-navy hover:text-navy">📊 ट्रस्ट ऑडिट व प्रशासन</button>` : isKaryakartaRole() ? `<button type="button" onclick="goToPage(6)" class="px-3 py-2 text-xs font-medium bg-white border border-gray-300 rounded hover:border-navy hover:text-navy">📜 सभा व ठराव (MOM)</button>` : ''}
+          <!-- QUICK JUMP APP-TILE GRID -->
+          <section class="space-y-3">
+            <h3 class="text-sm font-bold text-navy">इतर विभागांवर थेट जा (Quick Navigation)</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+              ${isAdminRole() ? `
+              <button type="button" onclick="goToPage(2)" class="ufx-card group flex flex-col items-center justify-center text-center p-4 rounded-2xl border-2 border-stone-200/80 bg-white hover:border-navy/40 hover:shadow-md shadow-xs transition min-h-[145px]">
+                <div class="w-16 h-16 rounded-full bg-purple-100 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                  <svg class="w-9 h-9" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20L24 10l16 10H8z" fill="#C4B5FD"/><path d="M12 20v14M20 20v14M28 20v14M36 20v14M8 34h32v4H8z" fill="#E2E8F0"/></svg>
+                </div>
+                <span class="text-xs sm:text-sm font-bold text-navy">कमिटी रचना</span>
+              </button>` : ''}
+
+              <button type="button" onclick="goToPage(3)" class="ufx-card group flex flex-col items-center justify-center text-center p-4 rounded-2xl border-2 border-stone-200/80 bg-white hover:border-navy/40 hover:shadow-md shadow-xs transition min-h-[145px]">
+                <div class="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                  <svg class="w-9 h-9" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="7" width="22" height="30" rx="2.5" fill="#FFFFFF"/><path d="M15 15h12M15 21h10M15 27h6" stroke="#6B7280"/><path d="M27 31l10-10a2.5 2.5 0 0 1 3.5 3.5L30.5 34.5 25 36l2-5z" fill="#F59E0B"/></svg>
+                </div>
+                <span class="text-xs sm:text-sm font-bold text-navy">नोंदणी व यादी</span>
+              </button>
+
+              ${isKaryakartaRole() ? `
+              <button type="button" onclick="goToPage(8)" class="ufx-card group flex flex-col items-center justify-center text-center p-4 rounded-2xl border-2 border-stone-200/80 bg-white hover:border-navy/40 hover:shadow-md shadow-xs transition min-h-[145px]">
+                <div class="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                  <svg class="w-9 h-9" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="13" width="34" height="22" rx="3" fill="#86EFAC"/><path d="M7 20h34" stroke="#1F2937"/><circle cx="33" cy="29" r="5" fill="#10B981"/><path d="M31 29l1.5 1.5L35.5 27.5" stroke="#FFFFFF" stroke-width="2"/></svg>
+                </div>
+                <span class="text-xs sm:text-sm font-bold text-navy">पेमेंट कन्फर्मेशन</span>
+              </button>` : ''}
+
+              ${isKhajindarOrAdmin() ? `
+              <button type="button" onclick="goToPage(4)" class="ufx-card group flex flex-col items-center justify-center text-center p-4 rounded-2xl border-2 border-stone-200/80 bg-white hover:border-navy/40 hover:shadow-md shadow-xs transition min-h-[145px]">
+                <div class="w-16 h-16 rounded-full bg-orange-100 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                  <svg class="w-9 h-9" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 17l7-7 13 7" fill="#86EFAC"/><rect x="9" y="17" width="28" height="21" rx="3.5" fill="#D97706"/><rect x="29" y="24" width="10" height="7" rx="2" fill="#F59E0B"/></svg>
+                </div>
+                <span class="text-xs sm:text-sm font-bold text-navy">अंदाजपत्रक व हिशेब</span>
+              </button>` : ''}
+
+              ${!isKhajindarRole() ? `
+              <button type="button" onclick="goToPage(5)" class="ufx-card group flex flex-col items-center justify-center text-center p-4 rounded-2xl border-2 border-stone-200/80 bg-white hover:border-navy/40 hover:shadow-md shadow-xs transition min-h-[145px]">
+                <div class="w-16 h-16 rounded-full bg-cyan-100 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                  <svg class="w-9 h-9" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="10" width="11" height="11" rx="2" fill="#FFFFFF"/><rect x="27" y="10" width="11" height="11" rx="2" fill="#FFFFFF"/><rect x="10" y="27" width="11" height="11" rx="2" fill="#FFFFFF"/><path d="M27 27h5v5h-5zM34 27h4v4h-4zM27 34h4v4h-4zM33 34h5v4h-5z" fill="#1E6F72" stroke="none"/></svg>
+                </div>
+                <span class="text-xs sm:text-sm font-bold text-navy">लाणी QR स्कॅनर</span>
+              </button>` : ''}
+
+              <button type="button" onclick="goToPage(6)" class="ufx-card group flex flex-col items-center justify-center text-center p-4 rounded-2xl border-2 border-stone-200/80 bg-white hover:border-navy/40 hover:shadow-md shadow-xs transition min-h-[145px]">
+                <div class="w-16 h-16 rounded-full bg-rose-100 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                  <svg class="w-9 h-9" viewBox="0 0 48 48" fill="none" stroke="#1F2937" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="8" width="28" height="32" rx="3" fill="#FFFFFF"/><path d="M16 28v-6M24 28V16M32 28v-9" stroke="#1E6F72" stroke-width="3"/><path d="M14 33h20" stroke="#94A3B8"/></svg>
+                </div>
+                <span class="text-xs sm:text-sm font-bold text-navy">${isKaryakartaRole() ? 'सभा व ठराव (MOM)' : 'ट्रस्ट ऑडिट व प्रशासन'}</span>
+              </button>
             </div>
           </section>
         </div>
