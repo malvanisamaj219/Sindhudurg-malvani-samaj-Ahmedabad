@@ -4423,11 +4423,16 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
       }
 
       if (isMemberRole()) {
-        return `
-          <div class="space-y-4">
-            ${detailsCardHtml}
-          </div>
-        `;
+        if (regMemberEditMode && detailsCardHtml) {
+          return `
+            <div class="space-y-4">
+              ${detailsCardHtml}
+            </div>
+          `;
+        }
+        return typeof renderPage1MemberDirectory === 'function'
+          ? renderPage1MemberDirectory()
+          : `<div class="space-y-4">${detailsCardHtml}</div>`;
       }
 
       return `
