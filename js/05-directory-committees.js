@@ -1286,6 +1286,8 @@
 
           ${renderMemberVerificationPanel()}
 
+          ${renderAdminNoticeAndFeedbackPanel()}
+
           ${renderMemberDirectory()}
 
           <!-- QUICK JUMP ACTIONS -->
@@ -1802,3 +1804,193 @@
       });
     }
 
+
+
+    // ==================== ADMIN / KHAJANCHI: NOTICE BOARD & FEEDBACK MANAGEMENT ====================
+    let adminNoticePanelOpen = false;
+    let adminFeedbackPanelOpen = false;
+
+    function toggleAdminNoticePanel() {
+      adminNoticePanelOpen = !adminNoticePanelOpen;
+      renderAll();
+    }
+
+    function toggleAdminFeedbackPanel() {
+      adminFeedbackPanelOpen = !adminFeedbackPanelOpen;
+      renderAll();
+    }
+
+    async function addTrustNotice() {
+      if (!isKhajindarOrAdmin()) {
+        showToast('फक्त अध्यक्ष (Admin) किंवा खजिनदार (Khajanchi) सूचना प्रसिद्ध करू शकतात.', true);
+        return;
+      }
+      const title = (document.getElementById('tn-title')?.value || '').trim();
+      const category = document.getElementById('tn-category')?.value || 'सामान्य सूचना';
+      const message = (document.getElementById('tn-message')?.value || '').trim();
+      if (!title) { showToast('कृपया सूचनेचे शीर्षक (Title) टाका.', true); document.getElementById('tn-title')?.focus(); return; }
+      if (!message) { showToast('कृपया सूचनेचा तपशील (Message) टाका.', true); document.getElementById('tn-message')?.focus(); return; }
+
+      if (typeof fetchLatestFromDriveBeforeCreate === 'function') {
+        await fetchLatestFromDriveBeforeCreate();
+      }
+      if (!Array.isArray(state.trustNotices)) state.trustNotices = [];
+      const nowTs = Date.now();
+      state.trustNotices.unshift({
+        id: uid('NTC'),
+        title,
+        category,
+        message,
+        postedBy: (userSession && (userSession.name || userSession.role)) || 'Admin',
+        date: new Date().toLocaleDateString('mr-IN'),
+        createdAt: nowTs,
+        updatedAt: nowTs
+      });
+      saveState();
+      renderAll();
+      showToast('📢 नवीन सूचना ट्रस्ट सूचना फलकावर प्रसिद्ध झाली!');
+      if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+    }
+
+    function deleteTrustNotice(noticeId) {
+      if (!isKhajindarOrAdmin()) return;
+      openConfirmModal('सूचना काढायची का?', 'ही सूचना फलकावरून काढली जाईल.', () => {
+        if (typeof markDeleted === 'function') markDeleted(noticeId);
+        state.trustNotices = (state.trustNotices || []).filter(n => n.id !== noticeId);
+        saveState();
+        renderAll();
+        showToast('सूचना काढली गेली.');
+        if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+      });
+    }
+
+    function saveFeedbackAdminReply(fbId) {
+      if (!isKhajindarOrAdmin()) return;
+      const item = (state.memberFeedback || []).find(f => f.id === fbId);
+      if (!item) return;
+      const replyVal = (document.getElementById(`fb-reply-${fbId}`)?.value || '').trim();
+      item.adminReply = replyVal;
+      item.status = 'Reviewed';
+      item.repliedBy = (userSession && (userSession.name || userSession.role)) || 'Admin';
+      item.updatedAt = Date.now();
+      saveState();
+      renderAll();
+      showToast('✔ अभिप्रायावर उत्तर सेव्ह झाले व स्थिती Reviewed झाली!');
+      if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+    }
+
+    function deleteMemberFeedbackItem(fbId) {
+      if (!isKhajindarOrAdmin()) return;
+      openConfirmModal('अभिप्राय काढायचा का?', 'हा सदस्य अभिप्राय यादीतून काढला जाईल.', () => {
+        if (typeof markDeleted === 'function') markDeleted(fbId);
+        state.memberFeedback = (state.memberFeedback || []).filter(f => f.id !== fbId);
+        saveState();
+        renderAll();
+        showToast('अभिप्राय काढला गेला.');
+        if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+      });
+    }
+
+    function renderAdminNoticeAndFeedbackPanel() {
+      if (!isKhajindarOrAdmin()) return '';
+      const notices = (Array.isArray(state.trustNotices) ? state.trustNotices : [])
+        .slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+      const feedbacks = (Array.isArray(state.memberFeedback) ? state.memberFeedback : [])
+        .slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+      const newFbCount = feedbacks.filter(f => f.status !== 'Reviewed').length;
+
+      return `
+        <section class="rounded-xl border border-amber-200 bg-white p-4 sm:p-5 space-y-3 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-navy">📢 ट्रस्ट सूचना फलक व 💡 सदस्य अभिप्राय (Admin / Khajanchi)</h3>
+              <p class="text-[11px] text-gray-500">येथून सदस्यांसाठी सूचना प्रसिद्ध करा व सदस्यांनी पाठवलेल्या सूचना/अभिप्रायांना उत्तर द्या.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="toggleAdminNoticePanel()"
+                class="px-3.5 py-1.5 text-xs font-bold rounded-full border transition ${adminNoticePanelOpen ? 'bg-amber-600 text-white border-amber-600' : 'bg-amber-50 text-amber-950 border-amber-300 hover:bg-amber-100'}">
+                📢 सूचना फलक (${notices.length}) ${adminNoticePanelOpen ? '▲' : '▼'}
+              </button>
+              <button type="button" onclick="toggleAdminFeedbackPanel()"
+                class="px-3.5 py-1.5 text-xs font-bold rounded-full border transition ${adminFeedbackPanelOpen ? 'bg-sky-700 text-white border-sky-700' : 'bg-sky-50 text-sky-900 border-sky-300 hover:bg-sky-100'}">
+                💡 सदस्य अभिप्राय (${feedbacks.length}${newFbCount > 0 ? ' • ' + newFbCount + ' नवीन' : ''}) ${adminFeedbackPanelOpen ? '▲' : '▼'}
+              </button>
+            </div>
+          </div>
+
+          ${adminNoticePanelOpen ? `
+          <div class="p-4 rounded-xl bg-amber-50/50 border border-amber-200 space-y-3 text-xs">
+            <div class="font-bold text-navy">➕ नवीन सूचना प्रसिद्ध करा (Post New Notice)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input id="tn-title" type="text" placeholder="सूचनेचे शीर्षक *" class="sm:col-span-2 px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+              <select id="tn-category" class="px-3 py-2 text-xs font-semibold bg-white border border-stone-300 rounded-lg">
+                <option value="सामान्य सूचना">📢 सामान्य सूचना</option>
+                <option value="संमेलन अपडेट">🎉 संमेलन अपडेट</option>
+                <option value="महत्त्वाचे">⚠️ महत्त्वाचे</option>
+                <option value="सभा / मीटिंग">🏛️ सभा / मीटिंग</option>
+              </select>
+              <textarea id="tn-message" rows="2" placeholder="सूचनेचा संपूर्ण तपशील लिहा..." class="sm:col-span-3 px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg"></textarea>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" onclick="addTrustNotice()" class="px-4 py-2 text-xs font-bold text-white bg-navy rounded-lg hover:bg-navy-light">
+                📢 सूचना प्रसिद्ध करा
+              </button>
+            </div>
+
+            ${notices.length > 0 ? `
+            <div class="space-y-2 pt-2 border-t border-amber-200">
+              ${notices.map(n => `
+                <div class="p-3 rounded-lg bg-white border border-stone-200 flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-bold text-navy">${esc(n.title)} <span class="text-[10px] font-normal text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">${esc(n.category || 'सूचना')}</span></div>
+                    <p class="text-gray-700 mt-0.5 whitespace-pre-line">${esc(n.message)}</p>
+                    <div class="text-[10px] text-gray-400 mt-1">${esc(n.date || '-')} • ${esc(n.postedBy || '')}</div>
+                  </div>
+                  <button type="button" onclick="deleteTrustNotice('${esc(n.id)}')" class="px-2 py-1 text-[11px] font-semibold text-red-600 bg-red-50 border border-red-200 rounded hover:bg-red-100 shrink-0">🗑️</button>
+                </div>
+              `).join('')}
+            </div>` : ''}
+          </div>
+          ` : ''}
+
+          ${adminFeedbackPanelOpen ? `
+          <div class="p-4 rounded-xl bg-sky-50/50 border border-sky-200 space-y-3 text-xs">
+            <div class="font-bold text-navy">💡 सदस्यांनी पाठवलेल्या सूचना व अभिप्राय (${feedbacks.length})</div>
+            ${feedbacks.length === 0
+              ? `<p class="text-gray-500 bg-white p-3 rounded-lg border border-stone-200">अद्याप कोणत्याही सदस्याने अभिप्राय पाठवलेला नाही.</p>`
+              : `<div class="space-y-2.5">
+                  ${feedbacks.map(f => {
+                    const isDone = f.status === 'Reviewed';
+                    return `
+                      <div class="p-3 rounded-xl bg-white border ${isDone ? 'border-emerald-200' : 'border-sky-200'} space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span class="font-bold text-navy">${esc(f.name || 'सदस्य')}</span>
+                            <span class="text-gray-500"> (📱 ${esc(f.mobile || '-')})</span>
+                            <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-900">${esc(f.category || 'अभिप्राय')}</span>
+                          </div>
+                          <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] text-gray-400">${esc(f.date || '-')}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${isDone ? '✔ Reviewed' : '🆕 नवीन'}</span>
+                            <button type="button" onclick="deleteMemberFeedbackItem('${esc(f.id)}')" class="px-1.5 py-0.5 text-[11px] text-red-600 hover:bg-red-50 rounded">🗑️</button>
+                          </div>
+                        </div>
+                        <p class="text-gray-800 whitespace-pre-line">${esc(f.message || '')}</p>
+                        <div class="flex flex-col sm:flex-row gap-2 pt-1 border-t border-stone-100">
+                          <input id="fb-reply-${esc(f.id)}" type="text" value="${esc(f.adminReply || '')}" placeholder="सदस्यासाठी ट्रस्टचे उत्तर लिहा (Optional)..."
+                            class="flex-1 px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg" />
+                          <button type="button" onclick="saveFeedbackAdminReply('${esc(f.id)}')"
+                            class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shrink-0">
+                            ✔ उत्तर सेव्ह / Reviewed
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>`
+            }
+          </div>
+          ` : ''}
+        </section>
+      `;
+    }

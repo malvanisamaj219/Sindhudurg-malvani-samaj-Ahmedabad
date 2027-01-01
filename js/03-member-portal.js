@@ -155,6 +155,16 @@
         newMemberFormOpen = false;
         regMemberEditMode = false;
         regMemberEditDraft = null;
+      } else if (mode === 'notices') {
+        memberModeTab = 'notices';
+        newMemberFormOpen = false;
+        regMemberEditMode = false;
+        regMemberEditDraft = null;
+      } else if (mode === 'feedback') {
+        memberModeTab = 'feedback';
+        newMemberFormOpen = false;
+        regMemberEditMode = false;
+        regMemberEditDraft = null;
       } else if (mode === 'tnc') {
         memberModeTab = 'tnc';
         newMemberFormOpen = false;
@@ -1992,7 +2002,12 @@
       const isStudentTab = memberModeTab === 'student';
       const isSammelanTab = memberModeTab === 'sammelan';
       const isPaymentTab = memberModeTab === 'payment';
+      const isNoticesTab = memberModeTab === 'notices';
+      const isFeedbackTab = memberModeTab === 'feedback';
       const isTncTab = memberModeTab === 'tnc';
+      const activeNotices = (Array.isArray(state.trustNotices) ? state.trustNotices : [])
+        .slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+      const latestNotice = activeNotices[0] || null;
       const totalRegCount = profiles.length;
 
       const firstCardHtml = isMemberRole() && hasRegisteredFamily
@@ -2041,6 +2056,10 @@
         activeSectionHtml = renderMemberSammelanInfoAndPassView();
       } else if (isPaymentTab) {
         activeSectionHtml = renderMemberPaymentView();
+      } else if (isNoticesTab) {
+        activeSectionHtml = renderMemberNoticeBoardView();
+      } else if (isFeedbackTab) {
+        activeSectionHtml = renderMemberFeedbackView();
       } else if (isTncTab) {
         activeSectionHtml = renderMemberTermsCardView();
       }
@@ -2062,6 +2081,22 @@
               </div>
             </div>
           </div>
+
+          ${latestNotice ? `
+          <div onclick="setMemberModeTab('notices')" class="cursor-pointer p-3.5 rounded-2xl border border-amber-300 bg-amber-50/90 hover:bg-amber-50 transition flex items-start justify-between gap-3 shadow-xs">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="text-lg shrink-0">📢</span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-950">${esc(latestNotice.category || 'सूचना')}</span>
+                  <span class="text-xs sm:text-sm font-bold text-navy truncate">${esc(latestNotice.title || 'नवीन सूचना')}</span>
+                </div>
+                <p class="text-xs text-gray-700 mt-0.5 line-clamp-2">${esc(latestNotice.message || '')}</p>
+              </div>
+            </div>
+            <span class="text-[11px] font-bold text-navy whitespace-nowrap shrink-0 self-center">सर्व पहा (${activeNotices.length}) →</span>
+          </div>
+          ` : ''}
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             ${firstCardHtml}
@@ -2129,6 +2164,32 @@
                 <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs ${isStudentTab ? 'bg-white/20 text-white' : 'bg-white text-navy'}">→</span>
               </div>
               <div class="text-xs ${isStudentTab ? 'text-white/90' : 'text-gray-600'} mt-1.5">विद्यार्थ्याची माहिती भरा व मार्कशीटचा फोटो अपलोड करा</div>
+            </button>
+
+            <button type="button" onclick="setMemberModeTab('notices')" title="ट्रस्टच्या अधिकृत सूचना व जाहिराती पहा (Trust Notice Board)"
+              class="ufx-card p-4 sm:p-5 text-left rounded-2xl border-2 transition ${
+                isNoticesTab
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-md'
+                  : 'border-[#EAE4DC] bg-[#FAF7F3] hover:bg-white'
+              }">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm sm:text-base font-bold ${isNoticesTab ? 'text-white' : 'text-navy'}">📢 ट्रस्ट सूचना फलक (${activeNotices.length})</span>
+                <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs ${isNoticesTab ? 'bg-white/20 text-white' : 'bg-white text-navy'}">→</span>
+              </div>
+              <div class="text-xs ${isNoticesTab ? 'text-white/90' : 'text-gray-600'} mt-1.5">संमेलन, सभा, उपक्रम व ट्रस्टच्या महत्त्वाच्या सूचना येथे पहा</div>
+            </button>
+
+            <button type="button" onclick="setMemberModeTab('feedback')" title="ट्रस्टला तुमची सूचना किंवा अभिप्राय पाठवा (Suggestion / Feedback Box)"
+              class="ufx-card p-4 sm:p-5 text-left rounded-2xl border-2 transition ${
+                isFeedbackTab
+                  ? 'bg-sky-700 text-white border-sky-700 shadow-md'
+                  : 'border-[#EAE4DC] bg-[#FAF7F3] hover:bg-white'
+              }">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm sm:text-base font-bold ${isFeedbackTab ? 'text-white' : 'text-navy'}">💡 सूचना व अभिप्राय पेटी</span>
+                <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs ${isFeedbackTab ? 'bg-white/20 text-white' : 'bg-white text-navy'}">→</span>
+              </div>
+              <div class="text-xs ${isFeedbackTab ? 'text-white/90' : 'text-gray-600'} mt-1.5">संमेलनासाठी कल्पना, सुधारणा किंवा अडचण थेट ट्रस्टला कळवा</div>
             </button>
 
             <button type="button" onclick="setMemberModeTab('tnc')" title="ट्रस्टच्या नियम व अटी पहा (Terms & Conditions)"
@@ -2485,4 +2546,166 @@
         showToast(`✔ देणगी (${formatINR(baseAmt)}) '${receiverName}' यांच्याकडे Confirm साठी पाठवली आहे!`);
         if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
       }
+    }
+
+
+    // ==================== MEMBER NOTICE BOARD & FEEDBACK BOX ====================
+    function renderMemberNoticeBoardView() {
+      const notices = (Array.isArray(state.trustNotices) ? state.trustNotices : [])
+        .slice()
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+      return `
+        <div class="space-y-4 ufx-animate-page">
+          <div class="p-4 sm:p-5 rounded-2xl border border-amber-300 bg-[#FFFBF5] shadow-xs space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3">
+              <div>
+                <h3 class="text-base sm:text-lg font-bold text-navy">📢 ट्रस्ट सूचना फलक (Trust Notice Board)</h3>
+                <p class="text-xs text-gray-600 mt-0.5">सिंधुदुर्ग मित्र मंडळ ट्रस्टतर्फे प्रसिद्ध केलेल्या सर्व अधिकृत सूचना, वेळापत्रक व जाहिराती.</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-950 font-bold text-xs">${notices.length} सूचना</span>
+            </div>
+
+            ${notices.length === 0
+              ? `<div class="p-6 text-center text-xs text-gray-500 bg-white rounded-xl border border-stone-200">सध्या सूचना फलकावर कोणतीही नवीन सूचना नाही.</div>`
+              : `<div class="space-y-3">
+                  ${notices.map(n => `
+                    <div class="p-4 rounded-xl bg-white border border-amber-200 shadow-xs space-y-1.5">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-950 border border-amber-200">${esc(n.category || 'सामान्य सूचना')}</span>
+                          <h4 class="text-sm font-bold text-navy">${esc(n.title || 'सूचना')}</h4>
+                        </div>
+                        <span class="text-[11px] text-gray-500">📅 ${esc(n.date || '-')}</span>
+                      </div>
+                      <p class="text-xs sm:text-sm text-gray-800 whitespace-pre-line leading-relaxed pt-1">${esc(n.message || '')}</p>
+                      <div class="text-[11px] text-gray-500 pt-1 border-t border-stone-100">
+                        — प्रसारित: <strong>${esc(n.postedBy || 'ट्रस्ट कार्यकारिणी')}</strong>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMemberFeedbackView() {
+      const myMob = normMobile10(userSession.mobile);
+      const profiles = Array.isArray(state.memberProfiles) ? state.memberProfiles : [];
+      const myProfile = profiles.find(p => isOwnMemberProfile(p)) || null;
+      const myName = (myProfile && myProfile.fullName) || userSession.name || 'सदस्य';
+
+      const myList = (Array.isArray(state.memberFeedback) ? state.memberFeedback : [])
+        .filter(f => f && myMob && normMobile10(f.mobile) === myMob)
+        .slice()
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+      return `
+        <div class="space-y-4 ufx-animate-page">
+          <div class="p-4 sm:p-5 rounded-2xl border border-sky-200 bg-white shadow-xs space-y-4">
+            <div class="pb-2.5 border-b border-stone-200">
+              <h3 class="text-sm sm:text-base font-bold text-navy">💡 सूचना व अभिप्राय पेटी (Suggestion &amp; Feedback Box)</h3>
+              <p class="text-xs text-gray-500 mt-0.5">संमेलन नियोजन, पोर्टल सुधारणा किंवा कोणत्याही अडचणीबद्दल तुमचे मत थेट ट्रस्टच्या अध्यक्ष / खजिनदारांपर्यंत पोहोचवा.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">तुमचे नाव</label>
+                <input id="mfb-name" type="text" value="${esc(myName)}" class="w-full px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">विषय प्रकार (Category) *</label>
+                <select id="mfb-category" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                  <option value="सूचना (Suggestion)">💡 नवीन कल्पना / सूचना (Suggestion)</option>
+                  <option value="संमेलन नियोजन">🎉 संमेलन नियोजन (Sammelan)</option>
+                  <option value="पोर्टल / तांत्रिक">📱 पोर्टल / तांत्रिक मदत</option>
+                  <option value="अडचण / तक्रार">⚠️ अडचण / तक्रार (Issue)</option>
+                  <option value="अभिप्राय (Feedback)">⭐ सामान्य अभिप्राय (Feedback)</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block font-semibold text-gray-700 mb-1">तुमचा संदेश / अभिप्राय *</label>
+                <textarea id="mfb-message" rows="3" placeholder="तुमची सूचना किंवा अभिप्राय येथे सविस्तर लिहा..."
+                  class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg"></textarea>
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="button" onclick="submitMemberFeedback()"
+                class="w-full sm:w-auto px-6 py-2.5 text-sm font-bold text-white bg-navy rounded-xl hover:bg-navy-light shadow-xs transition">
+                📤 ट्रस्टला पाठवा (Submit)
+              </button>
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-5 rounded-2xl border border-stone-200 bg-white space-y-3">
+            <h4 class="text-sm font-bold text-navy">📋 तुम्ही पाठवलेल्या सूचना व अभिप्राय (${myList.length})</h4>
+            ${myList.length === 0
+              ? `<p class="text-xs text-gray-500">तुम्ही अद्याप कोणतीही सूचना किंवा अभिप्राय पाठवलेला नाही.</p>`
+              : `<div class="space-y-2.5 text-xs">
+                  ${myList.map(f => {
+                    const isDone = f.status === 'Reviewed';
+                    return `
+                      <div class="p-3.5 rounded-xl border ${isDone ? 'border-emerald-200 bg-emerald-50/40' : 'border-stone-200 bg-stone-50/60'} space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-900">${esc(f.category || 'अभिप्राय')}</span>
+                          <div class="flex items-center gap-2">
+                            <span class="text-[11px] text-gray-500">${esc(f.date || '-')}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                              ${isDone ? '✔ ट्रस्टने पाहिले' : '⏳ प्रलंबित'}
+                            </span>
+                          </div>
+                        </div>
+                        <p class="text-gray-800 whitespace-pre-line">${esc(f.message || '')}</p>
+                        ${f.adminReply ? `
+                          <div class="mt-2 p-2.5 rounded-lg bg-white border border-emerald-200 text-emerald-950">
+                            <span class="font-bold text-emerald-800">💬 ट्रस्टचे उत्तर (${esc(f.repliedBy || 'Admin')}):</span> ${esc(f.adminReply)}
+                          </div>
+                        ` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    async function submitMemberFeedback() {
+      const name = (document.getElementById('mfb-name')?.value || userSession.name || 'सदस्य').trim();
+      const category = document.getElementById('mfb-category')?.value || 'सूचना (Suggestion)';
+      const message = (document.getElementById('mfb-message')?.value || '').trim();
+      const mobile = normMobile10(userSession.mobile);
+
+      if (!message || message.length < 3) {
+        showToast('कृपया तुमची सूचना किंवा अभिप्राय लिहा.', true);
+        document.getElementById('mfb-message')?.focus();
+        return;
+      }
+
+      if (typeof fetchLatestFromDriveBeforeCreate === 'function') {
+        await fetchLatestFromDriveBeforeCreate();
+      }
+      if (!Array.isArray(state.memberFeedback)) state.memberFeedback = [];
+      const nowTs = Date.now();
+      state.memberFeedback.unshift({
+        id: uid('FB'),
+        name,
+        mobile,
+        category,
+        message,
+        status: 'New',
+        adminReply: '',
+        repliedBy: '',
+        date: new Date().toLocaleDateString('mr-IN'),
+        createdAt: nowTs,
+        updatedAt: nowTs
+      });
+      saveState();
+      renderAll();
+      showToast('✔ तुमची सूचना / अभिप्राय ट्रस्टकडे यशस्वीरित्या पाठवला गेला!');
+      if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
     }

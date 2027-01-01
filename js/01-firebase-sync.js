@@ -670,6 +670,8 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
         honouredSeniorKeys: { ...(remoteData.honouredSeniorKeys || {}), ...(state.honouredSeniorKeys || {}) },
         karyakartaDeposits: mergeById(remoteData.karyakartaDeposits, state.karyakartaDeposits, deletedSet),
         escalations: mergeById(remoteData.escalations, state.escalations, deletedSet),
+        trustNotices: mergeById(remoteData.trustNotices, state.trustNotices, deletedSet),
+        memberFeedback: mergeById(remoteData.memberFeedback, state.memberFeedback, deletedSet),
         deletedRecordsArchive: (() => {
           const map = new Map();
           const addArr = (arr) => (Array.isArray(arr) ? arr : []).forEach(item => {
@@ -781,7 +783,9 @@ const OFFICIAL_LOGO_URL = 'assets/logo.png';
         activeSammelanId: state.activeSammelanId,
         deletedIds: state.deletedIds,
         deletedRecordsArchive: state.deletedRecordsArchive,
-        deletedMemberArchive: state.deletedMemberArchive
+        deletedMemberArchive: state.deletedMemberArchive,
+        trustNotices: state.trustNotices,
+        memberFeedback: state.memberFeedback
       });
     }
 
