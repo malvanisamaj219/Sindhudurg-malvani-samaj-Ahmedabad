@@ -3,6 +3,8 @@
     const DEFAULT_KHAJINDAR_PIN = 'KHJ2027';   // <-- डिफॉल्ट खजिनदार (Treasurer) PIN
     const DEFAULT_KARYAKARTA_PIN = 'KRK2027';  // <-- डिफॉल्ट सर्व कार्यकर्ता (All Karyakarta) PIN
     const MASTER_RECOVERY_KEY = 'MALVANI2027'; // <-- PIN विसरल्यास Master Recovery Code
+    const MASTER_DEV_USERNAME = 'MASTERDEV';   // <-- Hidden Master/Developer Login ID
+    const MASTER_DEV_PIN = 'MALVANI@2027#';    // <-- Hidden Master/Developer Secret Password
     const SESSION_ROLE_KEY = 'smm_2027_active_role_v1';
 
     function getAdminPin() {
@@ -225,7 +227,7 @@
         const raw = localStorage.getItem(SESSION_ROLE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.loggedIn && ['member', 'karyakarta', 'khajindar', 'admin'].includes(parsed.role)) {
+          if (parsed && parsed.loggedIn && ['member', 'karyakarta', 'khajindar', 'admin', 'master'].includes(parsed.role)) {
             return { loggedIn: true, role: parsed.role, name: String(parsed.name || ''), mobile: String(parsed.mobile || '') };
           }
         }
@@ -239,8 +241,9 @@
       } catch (e) {}
     }
 
-    function isAdminRole() { return userSession.role === 'admin'; }
-    function isKhajindarOrAdmin() { return userSession.role === 'khajindar' || userSession.role === 'admin'; }
+    function isMasterRole() { return userSession.role === 'master'; }
+    function isAdminRole() { return userSession.role === 'admin' || userSession.role === 'master'; }
+    function isKhajindarOrAdmin() { return userSession.role === 'khajindar' || userSession.role === 'admin' || userSession.role === 'master'; }
     function isKhajindarRole() { return userSession.role === 'khajindar'; }
     function isKaryakartaRole() { return userSession.role === 'karyakarta'; }
     function isMemberRole() { return userSession.role === 'member'; }
@@ -2263,7 +2266,12 @@
       const prtBtn = document.querySelector('button[onclick="printFullReport()"]');
 
       if (badge) {
-        if (userSession.role === 'admin') {
+        if (userSession.role === 'master') {
+          badge.textContent = '🛡️ Master / Developer (Control)';
+          badge.className = 'px-2.5 py-1.5 text-xs font-bold text-white bg-slate-900 border border-amber-400 rounded hover:bg-slate-800 transition shadow-xs';
+          badge.onclick = () => openMasterControlModal();
+        } else if (userSession.role === 'admin') {
+          badge.onclick = () => openRoleModal();
           badge.textContent = 'अध्यक्ष / Admin (बदला)';
           badge.className = 'px-2.5 py-1.5 text-xs font-semibold text-white bg-navy rounded hover:bg-navy-light transition';
         } else if (userSession.role === 'khajindar') {
@@ -2408,3 +2416,236 @@
       showToast(`रोल बदलला: ${role === 'admin' ? 'अध्यक्ष / Admin' : role === 'khajindar' ? 'खजिनदार' : role === 'member' ? 'सदस्य (Member)' : 'कार्यकर्ता (' + userSession.name + ')'}`);
     }
 
+
+
+    // ==================== HIDDEN MASTER / DEVELOPER ACCOUNT (INVISIBLE TO ALL USERS) ====================
+    (function initHiddenMasterTrigger() {
+      let logoClickCount = 0;
+      let logoClickTimer = null;
+
+      document.addEventListener('click', (e) => {
+        const target = e.target;
+        if (!target) return;
+        const logoEl = target.closest('#login-official-logo');
+        if (!logoEl) return;
+        logoClickCount++;
+        clearTimeout(logoClickTimer);
+        logoClickTimer = setTimeout(() => { logoClickCount = 0; }, 2500);
+        if (logoClickCount >= 5) {
+          logoClickCount = 0;
+          openHiddenMasterLoginModal();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const loginEl = document.getElementById('login-screen');
+        const onLoginScreen = loginEl && !loginEl.classList.contains('hidden');
+        if (onLoginScreen && e.ctrlKey && e.shiftKey && (e.key === 'M' || e.key === 'm')) {
+          e.preventDefault();
+          openHiddenMasterLoginModal();
+        }
+      });
+    })();
+
+    function openHiddenMasterLoginModal() {
+      let modal = document.getElementById('master-secret-login-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'master-secret-login-modal';
+        modal.className = 'no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4';
+        modal.innerHTML = `
+          <div class="bg-slate-900 text-white border border-amber-400/50 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+              <div>
+                <h3 class="text-sm font-bold text-amber-300">🛡️ Master / Developer Access</h3>
+                <p class="text-[11px] text-slate-400">Hidden System Security &amp; Recovery Login</p>
+              </div>
+              <button type="button" onclick="closeHiddenMasterLoginModal()" class="px-2 py-1 text-xs text-slate-400 hover:text-white border border-slate-700 rounded">✕</button>
+            </div>
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Developer ID</label>
+                <input id="master-login-id" type="text" autocomplete="off" placeholder="Developer ID"
+                  onkeydown="if(event.key==='Enter') submitHiddenMasterLogin()"
+                  class="w-full px-3 py-2 text-sm bg-slate-800 text-white border border-slate-600 rounded-lg font-mono focus:outline-none focus:border-amber-400" />
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Master Secret Key</label>
+                <input id="master-login-pin" type="password" autocomplete="off" placeholder="Secret Key"
+                  onkeydown="if(event.key==='Enter') submitHiddenMasterLogin()"
+                  class="w-full px-3 py-2 text-sm bg-slate-800 text-white border border-slate-600 rounded-lg font-mono focus:outline-none focus:border-amber-400" />
+              </div>
+              <p id="master-login-err" class="hidden text-xs font-semibold text-red-400"></p>
+            </div>
+            <button type="button" onclick="submitHiddenMasterLogin()"
+              class="w-full py-2.5 text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition">
+              🔓 Unlock Master Mode
+            </button>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      }
+      const errEl = document.getElementById('master-login-err');
+      if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+      const idEl = document.getElementById('master-login-id');
+      const pinEl = document.getElementById('master-login-pin');
+      if (idEl) idEl.value = '';
+      if (pinEl) pinEl.value = '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => idEl?.focus(), 40);
+    }
+
+    function closeHiddenMasterLoginModal() {
+      const modal = document.getElementById('master-secret-login-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+
+    async function submitHiddenMasterLogin() {
+      const idVal = String(document.getElementById('master-login-id')?.value || '').trim().toUpperCase();
+      const pinVal = String(document.getElementById('master-login-pin')?.value || '').trim();
+      const errEl = document.getElementById('master-login-err');
+
+      if (idVal !== MASTER_DEV_USERNAME || pinVal !== MASTER_DEV_PIN) {
+        if (errEl) {
+          errEl.textContent = 'Invalid Developer Credentials!';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (typeof fetchLatestFromDriveBeforeCreate === 'function') {
+        await fetchLatestFromDriveBeforeCreate();
+      }
+      userSession = { loggedIn: true, role: 'master', name: 'Master Developer', mobile: '' };
+      saveUserSession();
+      closeHiddenMasterLoginModal();
+      applyLoginVisibility();
+      if (typeof lastUserTypingTs !== 'undefined') lastUserTypingTs = 0;
+      renderAll();
+      showToast('🛡️ Master / Developer Mode Unlocked! सर्व Recovery व Password अधिकार सक्रिय आहेत.');
+      setTimeout(() => { if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true); }, 400);
+    }
+
+    function openMasterControlModal() {
+      if (!isMasterRole()) return;
+      let modal = document.getElementById('master-control-modal');
+      if (modal) modal.remove();
+
+      const vaultCount = Array.isArray(state.masterVaultArchive) ? state.masterVaultArchive.length : 0;
+      const archCount = (Array.isArray(state.deletedRecordsArchive) ? state.deletedRecordsArchive.length : 0) +
+                        (Array.isArray(state.deletedMemberArchive) ? state.deletedMemberArchive.length : 0);
+
+      modal = document.createElement('div');
+      modal.id = 'master-control-modal';
+      modal.className = 'no-print fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4 overflow-y-auto';
+      modal.innerHTML = `
+        <div class="bg-white border-2 border-slate-900 rounded-2xl max-w-2xl w-full p-5 shadow-2xl space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+          <div class="flex items-center justify-between border-b border-stone-200 pb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">🛡️ Master / Developer Security &amp; Recovery Center</h3>
+              <p class="text-[11px] text-gray-500">फक्त Developer साठी — सर्व Passwords, PINs व Admin-Purged Data Recovery</p>
+            </div>
+            <button type="button" onclick="document.getElementById('master-control-modal')?.remove()" class="px-2.5 py-1 text-xs text-gray-500 hover:text-gray-800 border border-gray-300 rounded-lg">✕</button>
+          </div>
+
+          <!-- 1. Live System PINs Management -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+            <div class="font-bold text-slate-900">🔑 1. System Role PINs (View &amp; Direct Update)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block font-semibold text-gray-600 mb-1">Admin PIN</label>
+                <input id="mc-admin-pin" type="text" value="${esc(getAdminPin())}" class="w-full px-2.5 py-1.5 font-mono font-bold bg-white border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-600 mb-1">Khajanchi PIN</label>
+                <input id="mc-khj-pin" type="text" value="${esc(getKhajindarPin())}" class="w-full px-2.5 py-1.5 font-mono font-bold bg-white border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-600 mb-1">Karyakarta PIN</label>
+                <input id="mc-krk-pin" type="text" value="${esc(getKaryakartaPin())}" class="w-full px-2.5 py-1.5 font-mono font-bold bg-white border border-stone-300 rounded-lg" />
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" onclick="masterSaveAllPins()" class="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg">
+                💾 सर्व PINs अपडेट करा
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Member Password Reset -->
+          <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5 text-xs">
+            <div class="font-bold text-navy">👤 2. कोणत्याही Member चा Password त्वरित Reset करा</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="mc-mem-query" type="text" placeholder="Membership ID किंवा Mobile" class="px-2.5 py-1.5 bg-white border border-stone-300 rounded-lg" />
+              <input id="mc-mem-newpass" type="text" placeholder="नवीन Password टाका" class="px-2.5 py-1.5 bg-white border border-stone-300 rounded-lg font-mono" />
+              <button type="button" onclick="masterResetAnyMemberPassword()" class="px-3 py-1.5 font-bold text-white bg-navy hover:bg-navy-light rounded-lg">
+                🔄 Password बदला
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. Master Deep Recovery Vault & Full Backup -->
+          <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5 text-xs">
+            <div class="font-bold text-emerald-950">🗄️ 3. Deep Data Recovery &amp; Emergency Backup</div>
+            <p class="text-gray-700">Admin ने Archive मधून कायमचे (✕) डिलीट केलेले रेकॉर्ड्स सुद्धा <strong>Master Immutable Vault</strong> मध्ये सुरक्षित राहतात.</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="document.getElementById('master-control-modal')?.remove(); goToPage(6);"
+                class="px-3.5 py-2 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg">
+                🛡️ Master Vault उघडा (Vault: ${vaultCount} • Archive: ${archCount})
+              </button>
+              <button type="button" onclick="exportBackup()"
+                class="px-3.5 py-2 text-xs font-bold text-navy bg-white border border-navy/30 hover:bg-navy-subtle rounded-lg">
+                ⬇ Full JSON Backup डाउनलोड
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    function masterSaveAllPins() {
+      if (!isMasterRole()) return;
+      const aPin = String(document.getElementById('mc-admin-pin')?.value || '').trim();
+      const kPin = String(document.getElementById('mc-khj-pin')?.value || '').trim();
+      const rPin = String(document.getElementById('mc-krk-pin')?.value || '').trim();
+      if (aPin.length < 4 || kPin.length < 4 || rPin.length < 4) {
+        showToast('प्रत्येक PIN किमान ४ अक्षरांचा असावा.', true);
+        return;
+      }
+      const now = Date.now();
+      state.securityPins = {
+        adminPin: aPin, khajindarPin: kPin, karyakartaPin: rPin,
+        adminUpdatedAt: now, khajindarUpdatedAt: now, karyakartaUpdatedAt: now, updatedAt: now
+      };
+      saveState();
+      showToast('✔ सर्व System PINs अपडेट झाले व Firebase वर सिंक होत आहेत!');
+      if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+    }
+
+    function masterResetAnyMemberPassword() {
+      if (!isMasterRole()) return;
+      const q = String(document.getElementById('mc-mem-query')?.value || '').trim();
+      const np = String(document.getElementById('mc-mem-newpass')?.value || '').trim();
+      if (!q || np.length < 4) {
+        showToast('कृपया Member ID/Mobile आणि किमान ४ अक्षरी नवीन Password टाका.', true);
+        return;
+      }
+      const m10 = normMobile10(q);
+      const up = q.toUpperCase();
+      const acc = (state.memberAccounts || []).find(m =>
+        (m.membershipId && String(m.membershipId).trim().toUpperCase() === up) ||
+        (m10.length === 10 && normMobile10(m.mobile) === m10)
+      );
+      if (!acc) {
+        showToast('हा Member सापडला नाही.', true);
+        return;
+      }
+      acc.password = np;
+      acc.customPassword = np;
+      acc.updatedAt = Date.now();
+      saveState();
+      showToast(`✔ ${acc.name || acc.membershipId} यांचा Password '${np}' सेट झाला!`);
+      if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+    }

@@ -3,6 +3,7 @@
     function ensureCentralArchiveState() {
       if (!Array.isArray(state.deletedRecordsArchive)) state.deletedRecordsArchive = [];
       if (!Array.isArray(state.deletedMemberArchive)) state.deletedMemberArchive = [];
+      if (!Array.isArray(state.masterVaultArchive)) state.masterVaultArchive = [];
       if (!Array.isArray(state.deletedIds)) state.deletedIds = [];
     }
 
@@ -31,6 +32,9 @@
       };
       state.deletedRecordsArchive.unshift(entry);
       if (state.deletedRecordsArchive.length > 500) state.deletedRecordsArchive.length = 500;
+      // Also mirror into Master Immutable Vault so even if Admin purges it, Master Developer can always recover it
+      state.masterVaultArchive.unshift({ ...JSON.parse(JSON.stringify(entry)), vaultId: 'VLT-' + entry.archiveId });
+      if (state.masterVaultArchive.length > 1000) state.masterVaultArchive.length = 1000;
       if (typeof markDeleted === 'function') markDeleted(recId);
     }
 
@@ -118,10 +122,93 @@
     function purgeCentralArchiveEntry(archiveId) {
       if (!isAdminRole()) return;
       ensureCentralArchiveState();
+      const target = state.deletedRecordsArchive.find(x => x.archiveId === archiveId || x.id === archiveId);
+      if (target) {
+        const alreadyInVault = state.masterVaultArchive.some(v => v.archiveId === target.archiveId || v.id === target.id);
+        if (!alreadyInVault) {
+          state.masterVaultArchive.unshift({
+            ...JSON.parse(JSON.stringify(target)),
+            vaultId: 'VLT-' + (target.archiveId || Date.now()),
+            purgedByAdminAt: new Date().toISOString()
+          });
+        }
+      }
       state.deletedRecordsArchive = state.deletedRecordsArchive.filter(x => x.archiveId !== archiveId && x.id !== archiveId);
       if (typeof saveState === 'function') saveState();
       if (typeof renderAll === 'function') renderAll();
       if (typeof showToast === 'function') showToast('Archive मधून नोंद कायमची काढली.');
+    }
+
+    function restoreFromMasterVault(vaultId) {
+      if (typeof isMasterRole !== 'function' || !isMasterRole()) return;
+      ensureCentralArchiveState();
+      const idx = state.masterVaultArchive.findIndex(x => x.vaultId === vaultId || x.archiveId === vaultId || x.id === vaultId);
+      if (idx < 0) return;
+      const entry = state.masterVaultArchive[idx];
+      // Push temporarily to deletedRecordsArchive and reuse restoreRecordFromCentralArchive
+      const tempId = entry.archiveId || entry.vaultId || ('TMP-' + Date.now());
+      if (!state.deletedRecordsArchive.some(x => x.archiveId === tempId)) {
+        state.deletedRecordsArchive.unshift({ ...JSON.parse(JSON.stringify(entry)), archiveId: tempId });
+      }
+      restoreRecordFromCentralArchive(tempId);
+      state.masterVaultArchive.splice(idx, 1);
+      if (typeof saveState === 'function') saveState();
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+    }
+
+    function renderMasterVaultCard() {
+      if (typeof isMasterRole !== 'function' || !isMasterRole()) return '';
+      ensureCentralArchiveState();
+      const list = state.masterVaultArchive || [];
+      const rows = list.length ? list.map(item => {
+        const key = esc(item.vaultId || item.archiveId || item.id || '');
+        const dt = item.deletedAt ? new Date(item.deletedAt).toLocaleString('mr-IN') : '-';
+        return `
+          <tr class="border-b border-slate-200">
+            <td class="px-2.5 py-2 font-mono text-[11px] text-slate-900 font-bold">${esc(item.category || 'record')}</td>
+            <td class="px-2.5 py-2 font-semibold text-gray-900">${esc(item.label || '-')}</td>
+            <td class="px-2.5 py-2 text-[11px]">${esc(item.mobile || '-')}</td>
+            <td class="px-2.5 py-2 text-[11px] text-gray-600">${esc(item.deletedBy || '-')}</td>
+            <td class="px-2.5 py-2 text-[11px] text-gray-500">${esc(dt)}</td>
+            <td class="px-2.5 py-2 text-right">
+              <button type="button" onclick="restoreFromMasterVault('${key}')"
+                class="px-2.5 py-1 text-[11px] font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg">
+                🛡️ Master Restore
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="6" class="px-4 py-5 text-center text-gray-500">Master Vault मध्ये सध्या कोणताही डिलीट डेटा नाही.</td></tr>`;
+
+      return `
+        <section class="rounded-2xl border-2 border-slate-900 bg-slate-100 p-4 sm:p-5 space-y-3 mt-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">🛡️ Master Developer Immutable Vault (${list.length})</h3>
+              <p class="text-xs text-slate-600">हा विभाग फक्त Developer ला दिसतो. Admin ने Archive मधून कायमचे (✕) डिलीट केलेले रेकॉर्ड्स सुद्धा येथून १००% Recover करता येतात.</p>
+            </div>
+            <button type="button" onclick="openMasterControlModal()" class="px-3 py-1.5 text-xs font-bold text-amber-300 bg-slate-900 rounded-lg hover:bg-slate-800">
+              🔑 Master Security Center
+            </button>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-300 bg-white">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="bg-slate-900 text-white">
+                  <th class="px-2.5 py-2">प्रकार</th>
+                  <th class="px-2.5 py-2">नाव / तपशील</th>
+                  <th class="px-2.5 py-2">मोबाईल</th>
+                  <th class="px-2.5 py-2">Deleted By</th>
+                  <th class="px-2.5 py-2">वेळ</th>
+                  <th class="px-2.5 py-2 text-right">Recovery</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
     }
 
     function filterCentralArchive(inputEl) {
@@ -205,7 +292,7 @@
     }
 
     function renderPage6ArchiveTab() {
-      return `<div class="space-y-4">${renderAdminArchiveHubCard()}</div>`;
+      return `<div class="space-y-4">${renderAdminArchiveHubCard()}${renderMasterVaultCard()}</div>`;
     }
 
     // Hook central archive into existing delete functions safely
