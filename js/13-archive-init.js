@@ -445,6 +445,42 @@
       if (typeof openDonationReceiptModal === 'function') openDonationReceiptModal(rec.id);
     }
 
+    function rejectPendingVarganiPayment(varganiId) {
+      const rec = (state.registrations.vargani || []).find(v => v.id === varganiId);
+      if (!rec) return;
+      openConfirmModal(
+        'पेमेंट मिळाले नाही (Not Received / Reject)?',
+        `'${rec.name}' (${rec.receiptNo || '-'}) यांची ${formatINR(getVarganiParts(rec).totalAmt)} वर्गणी मिळाली नसल्यास ही नोंद Reject करून काढायची का? (यानंतर सदस्य पुन्हा पेमेंट सबमिट करू शकतील.)`,
+        () => {
+          if (typeof archiveDeletedRecord === 'function') archiveDeletedRecord('vargani', rec, 'vargani', { reason: 'Payment Not Received / Rejected by Karyakarta' });
+          if (typeof markDeleted === 'function') markDeleted(varganiId);
+          state.registrations.vargani = (state.registrations.vargani || []).filter(v => v.id !== varganiId);
+          saveState();
+          renderAll();
+          showToast(`✕ ${rec.name} यांचे वर्गणी पेमेंट Not Received (Reject) केले गेले.`);
+          if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+        }
+      );
+    }
+
+    function rejectPendingDonationPayment(donationId) {
+      const rec = (state.registrations.donations || []).find(d => d.id === donationId);
+      if (!rec) return;
+      openConfirmModal(
+        'देणगी पेमेंट मिळाले नाही (Not Received / Reject)?',
+        `'${rec.name}' (${rec.receiptNo || '-'}) यांची ${formatINR(rec.amount)} देणगी मिळाली नसल्यास ही नोंद Reject करून काढायची का?`,
+        () => {
+          if (typeof archiveDeletedRecord === 'function') archiveDeletedRecord('donations', rec, 'donations', { reason: 'Payment Not Received / Rejected by Karyakarta' });
+          if (typeof markDeleted === 'function') markDeleted(donationId);
+          state.registrations.donations = (state.registrations.donations || []).filter(d => d.id !== donationId);
+          saveState();
+          renderAll();
+          showToast(`✕ ${rec.name} यांचे देणगी पेमेंट Not Received (Reject) केले गेले.`);
+          if (typeof syncWithGoogleDrive === 'function') syncWithGoogleDrive(true);
+        }
+      );
+    }
+
     function renderPage8KaryakartaPaymentConfirmation() {
       const mList = Array.isArray(state.memberAccounts) ? state.memberAccounts : [];
       const pendingFeeList = mList.filter(m => m && isFeeConfirmationForMe(m));
@@ -529,6 +565,10 @@
                             class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700">
                             ✔ Confirm Paid
                           </button>
+                          <button type="button" onclick="rejectPendingVarganiPayment('${esc(v.id)}')" title="पेमेंट मिळाले नसल्यास Reject करा"
+                            class="px-3 py-1.5 text-xs font-bold text-red-700 bg-red-50 border border-red-300 rounded-lg hover:bg-red-100">
+                            ✕ Not Received
+                          </button>
                         </div>
                       </div>
                     `;
@@ -548,6 +588,10 @@
                           class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700">
                           ✔ Confirm Paid
                         </button>
+                        <button type="button" onclick="rejectPendingDonationPayment('${esc(d.id)}')" title="पेमेंट मिळाले नसल्यास Reject करा"
+                          class="px-3 py-1.5 text-xs font-bold text-red-700 bg-red-50 border border-red-300 rounded-lg hover:bg-red-100">
+                          ✕ Not Received
+                        </button>
                       </div>
                     </div>
                   `).join('')}
@@ -555,74 +599,8 @@
             }
           </section>
 
-          <section class="rounded-xl border border-stone-200 bg-white p-4 sm:p-5 space-y-3.5 shadow-xs">
-            <div>
-              <h3 class="text-sm font-bold text-navy">3. नोंदणीकृत सदस्याकडून वर्गणी पेमेंट घ्या (Receive Payment)</h3>
-              <p class="text-[11px] text-gray-500">नोंदणीकृत सदस्य यादीतून नाव निवडा, पेमेंट मोड (Cash/UPI) निवडा आणि Confirm करा.</p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label class="block font-semibold text-gray-700 mb-1">नोंदणीकृत सदस्य शोधा (Search Member)</label>
-                <input type="text" value="${esc(payConfirmMemberFilter)}" placeholder="नाव, मोबाईल किंवा Membership ID..."
-                  oninput="payConfirmMemberFilter = this.value; renderAll();"
-                  class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
-              </div>
-              <div>
-                <label class="block font-semibold text-gray-700 mb-1">सदस्य निवडा (${filteredProfiles.length})</label>
-                <select onchange="onPayConfirmMemberSelect(this.value)" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
-                  <option value="">-- नोंदणीकृत सदस्य निवडा --</option>
-                  ${filteredProfiles.map(p => `
-                    <option value="${esc(p.id)}">${esc(p.fullName || p.name || '-')} (${esc(normMobile10(p.mobile || ''))})${p.area ? ' - ' + esc(p.area) : ''}</option>
-                  `).join('')}
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs pt-2 border-t border-stone-100">
-              <div>
-                <label class="block font-semibold text-gray-700 mb-1">सदस्याचे नाव *</label>
-                <input id="kpc-name" type="text" placeholder="पूर्ण नाव" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
-              </div>
-              <div>
-                <label class="block font-semibold text-gray-700 mb-1">मोबाईल नंबर *</label>
-                <input id="kpc-mobile" type="tel" placeholder="१० अंकी मोबाईल नंबर" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
-              </div>
-              <div>
-                <label class="block font-semibold text-gray-700 mb-1">कुटुंब व्यक्ती (Headcount)</label>
-                <input id="kpc-family" type="number" min="1" value="1" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
-              </div>
-              <div>
-                <label class="block font-semibold text-gray-700 mb-1">वर्गणी रक्कम (₹) *</label>
-                <input id="kpc-amount" type="number" min="1" value="500" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
-              </div>
-              <div>
-                <label class="block font-semibold text-gray-700 mb-1">अतिरिक्त लाणी पास (₹50/पास)</label>
-                <input id="kpc-extra-passes" type="number" min="0" value="0" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
-              </div>
-              <div>
-                <label class="block font-semibold text-gray-700 mb-1">पेमेंट पद्धत (Mode) *</label>
-                <select id="kpc-mode" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
-                  <option value="Cash">💵 रोख (Cash)</option>
-                  <option value="UPI">📱 UPI (GPay / PhonePe)</option>
-                </select>
-              </div>
-              <div class="sm:col-span-2 lg:col-span-3">
-                <label class="block font-semibold text-gray-700 mb-1">UTR / शेरा (Optional)</label>
-                <input id="kpc-remark" type="text" placeholder="UPI UTR नंबर किंवा शेरा" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
-              </div>
-            </div>
-
-            <div class="flex justify-end">
-              <button type="button" onclick="receiveRegisteredMemberVarganiPayment()"
-                class="w-full sm:w-auto px-5 py-2.5 text-sm font-bold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 shadow-xs">
-                ✔ Payment Received व पावती तयार करा
-              </button>
-            </div>
-          </section>
-
           <section class="rounded-xl border border-stone-200 bg-white p-4 space-y-2.5">
-            <h3 class="text-sm font-bold text-navy">4. Confirm केलेली पेमेंट्स (${paidVargani.length})</h3>
+            <h3 class="text-sm font-bold text-navy">3. Confirm केलेली पेमेंट्स (${paidVargani.length})</h3>
             ${paidVargani.length === 0
               ? `<p class="text-xs text-gray-500">अद्याप कोणतीही Confirm केलेली पेमेंट नोंद नाही.</p>`
               : `<div class="divide-y divide-stone-100 text-xs">
