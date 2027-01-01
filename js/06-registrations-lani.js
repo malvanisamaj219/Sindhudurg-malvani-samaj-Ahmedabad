@@ -461,7 +461,7 @@
                           <button type="button" onclick="sendWhatsAppInvitation('${r.id}')" class="px-2.5 py-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-md hover:bg-teal-700 hover:text-white transition">
                             निमंत्रण WA
                           </button>
-                          ${isAdminRole() ? `
+                          ${isKhajindarOrAdmin() ? `
                           <button type="button" onclick="openEditVarganiModal('${r.id}')" title="नोंद एडिट करा (Edit)" class="px-2 py-1 text-xs text-gray-600 hover:text-navy">✏️ एडिट</button>
                           <button type="button" onclick="deleteRegItem('vargani', '${r.id}')" class="text-red-600 hover:underline text-xs" title="नोंद काढा (Delete)">🗑️ काढा</button>` : ''}
                         </td>

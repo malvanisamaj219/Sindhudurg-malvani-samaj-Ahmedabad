@@ -933,8 +933,8 @@
         showToast('फक्त कार्यकर्ता / खजिनदार / अध्यक्ष नोंद काढू शकतात', true);
         return;
       }
-      if ((listKey === 'vargani' || listKey === 'donations') && !isAdminRole()) {
-        showToast('फक्त अध्यक्ष (Admin) वर्गणी किंवा देणगी नोंद काढू शकतात', true);
+      if ((listKey === 'vargani' || listKey === 'donations') && !isKhajindarOrAdmin()) {
+        showToast('फक्त अध्यक्ष (Admin) किंवा खजिनदार (Khajanchi) वर्गणी किंवा देणगी नोंद काढू शकतात', true);
         return;
       }
       const delCommMap = { cultural: 'cultural', students: 'students', seniorCitizens: 'seniors' };
@@ -952,6 +952,7 @@
           deleteSongBlob(id);
         }
         const removedObj = (state.registrations[listKey] || []).find(x => x.id === id);
+        if (removedObj && typeof archiveDeletedRecord === 'function') archiveDeletedRecord(listKey, removedObj, listKey);
         markDeleted(id);
         state.registrations[listKey] = (state.registrations[listKey] || []).filter(x => x.id !== id);
         appendAuditLog('DELETE', listKey, `नोंद हटवली: ${(removedObj && (removedObj.receiptNo || removedObj.name)) || id}`);
