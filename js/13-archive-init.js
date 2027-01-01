@@ -415,7 +415,8 @@
       recordUsedNumbersFromState();
       saveState();
       renderAll();
-      showToast(`✔ ${rec.name} यांची ${formatINR(parts.totalAmt)} वर्गणी Confirm (Paid) झाली!`);
+      showToast(`✔ ${rec.name} यांची ${formatINR(parts.totalAmt)} वर्गणी Confirm (Paid) झाली! पावती तयार आहे.`);
+      if (typeof openReceiptModal === 'function') openReceiptModal(rec.id);
     }
 
     function confirmPendingDonationPayment(donationId) {
@@ -429,7 +430,8 @@
       rec.updatedAt = Date.now();
       saveState();
       renderAll();
-      showToast(`✔ ${rec.name} यांची ${formatINR(rec.amount)} देणगी Confirm (Paid) झाली!`);
+      showToast(`✔ ${rec.name} यांची ${formatINR(rec.amount)} देणगी Confirm (Paid) झाली! पावती तयार आहे.`);
+      if (typeof openDonationReceiptModal === 'function') openDonationReceiptModal(rec.id);
     }
 
     function renderPage8KaryakartaPaymentConfirmation() {
@@ -570,8 +572,8 @@
                     return `
                       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-white border border-amber-200 text-xs">
                         <div>
-                          <div class="font-bold text-navy">${esc(v.name)} <span class="font-mono text-[11px] text-gray-500">(${esc(v.receiptNo || '-')})</span></div>
-                          <div class="text-[11px] text-gray-600">वर्गणी: <strong>${formatINR(parts.totalAmt)}</strong> • 📱 ${esc(v.mobile || '-')}</div>
+                          <div class="font-bold text-navy">${esc(v.name)} <span class="font-mono text-[11px] text-gray-500">(${esc(v.receiptNo || '-')})</span> ${v.submittedByMember ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">📲 Member कडून</span>' : ''}</div>
+                          <div class="text-[11px] text-gray-600">वर्गणी: <strong>${formatINR(parts.totalAmt)}</strong> • 📱 ${esc(v.mobile || '-')}${v.utrNo ? ' • <span class="font-mono text-emerald-700 font-semibold">UTR: ' + esc(v.utrNo) + '</span>' : ''}</div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                           <select id="kpc-mode-${esc(v.id)}" class="px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg">
@@ -589,8 +591,8 @@
                   ${pendingDonations.map(d => `
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-white border border-amber-200 text-xs">
                       <div>
-                        <div class="font-bold text-navy">${esc(d.name)} <span class="text-[11px] text-amber-800">(देणगी • ${esc(d.receiptNo || '-')})</span></div>
-                        <div class="text-[11px] text-gray-600">रक्कम: <strong>${formatINR(d.amount)}</strong> • 📱 ${esc(d.mobile || '-')}</div>
+                        <div class="font-bold text-navy">${esc(d.name)} <span class="text-[11px] text-amber-800">(देणगी • ${esc(d.receiptNo || '-')})</span> ${d.submittedByMember ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">📲 Member कडून</span>' : ''}</div>
+                        <div class="text-[11px] text-gray-600">रक्कम: <strong>${formatINR(d.amount)}</strong>${d.purpose ? ' • ' + esc(d.purpose) : ''} • 📱 ${esc(d.mobile || '-')}${d.utrNo ? ' • <span class="font-mono text-emerald-700 font-semibold">UTR: ' + esc(d.utrNo) + '</span>' : ''}</div>
                       </div>
                       <div class="flex items-center gap-2 shrink-0">
                         <select id="kpc-dmode-${esc(d.id)}" class="px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg">

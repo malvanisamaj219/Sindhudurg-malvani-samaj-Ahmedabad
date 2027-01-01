@@ -150,6 +150,11 @@
           const mine = list.find(p => isOwnMemberProfile(p));
           regMemberFoundId = mine ? mine.id : null;
         }
+      } else if (mode === 'payment') {
+        memberModeTab = 'payment';
+        newMemberFormOpen = false;
+        regMemberEditMode = false;
+        regMemberEditDraft = null;
       } else if (mode === 'tnc') {
         memberModeTab = 'tnc';
         newMemberFormOpen = false;
@@ -1986,6 +1991,7 @@
       const isCulturalTab = memberModeTab === 'cultural';
       const isStudentTab = memberModeTab === 'student';
       const isSammelanTab = memberModeTab === 'sammelan';
+      const isPaymentTab = memberModeTab === 'payment';
       const isTncTab = memberModeTab === 'tnc';
       const totalRegCount = profiles.length;
 
@@ -2033,6 +2039,8 @@
         activeSectionHtml = renderMemberStudentView();
       } else if (isSammelanTab) {
         activeSectionHtml = renderMemberSammelanInfoAndPassView();
+      } else if (isPaymentTab) {
+        activeSectionHtml = renderMemberPaymentView();
       } else if (isTncTab) {
         activeSectionHtml = renderMemberTermsCardView();
       }
@@ -2084,6 +2092,19 @@
               <div class="text-xs ${isSammelanTab ? 'text-white/90' : 'text-gray-600'} mt-1.5">संमेलनाची तारीख, पत्ता, तुमची वर्गणी पावती व हळदीकुंकू पास पहा</div>
             </button>
 
+            <button type="button" onclick="setMemberModeTab('payment')" title="वार्षिक वर्गणी किंवा देणगी भरा (Pay Vargani / Donation)"
+              class="ufx-card p-4 sm:p-5 text-left rounded-2xl border-2 transition ${
+                isPaymentTab
+                  ? 'bg-teal-700 text-white border-teal-700 shadow-md'
+                  : 'border-[#EAE4DC] bg-[#FAF7F3] hover:bg-white'
+              }">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm sm:text-base font-bold ${isPaymentTab ? 'text-white' : 'text-navy'}">💳 वर्गणी / देणगी भरा</span>
+                <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs ${isPaymentTab ? 'bg-white/20 text-white' : 'bg-white text-navy'}">→</span>
+              </div>
+              <div class="text-xs ${isPaymentTab ? 'text-white/90' : 'text-gray-600'} mt-1.5">ऑनलाइन (UPI) किंवा रोख वर्गणी व देणगी भरून कार्यकर्त्याकडे Confirm साठी पाठवा</div>
+            </button>
+
             <button type="button" onclick="setMemberModeTab('cultural')" title="सांस्कृतिक कार्यक्रमात सहभाग नोंदवा"
               class="ufx-card p-4 sm:p-5 text-left rounded-2xl border-2 transition ${
                 isCulturalTab
@@ -2129,3 +2150,321 @@
       `;
     }
 
+
+
+    // ==================== MEMBER SELF-PAYMENT (VARGANI / DONATION) ====================
+    let memberPayType = 'vargani'; // 'vargani' | 'donation'
+
+    function setMemberPayType(t) {
+      memberPayType = (t === 'donation') ? 'donation' : 'vargani';
+      renderAll();
+    }
+
+    function updateMemberPayLiveTotal() {
+      const type = memberPayType;
+      const amtEl = document.getElementById('mpay-amount');
+      const epEl = document.getElementById('mpay-extra-passes');
+      const modeEl = document.getElementById('mpay-mode');
+      const upiBox = document.getElementById('mpay-upi-box');
+      const totalEl = document.getElementById('mpay-live-total');
+      const qrImg = document.getElementById('mpay-upi-qr-img');
+      const upiBtn = document.getElementById('mpay-upi-deeplink');
+
+      const baseAmt = Math.max(0, Number(amtEl ? amtEl.value : 0) || 0);
+      const extraPasses = (type === 'vargani' && epEl) ? Math.max(0, Math.floor(Number(epEl.value) || 0)) : 0;
+      const totalAmt = baseAmt + (extraPasses * (typeof EXTRA_HALDI_PASS_RATE !== 'undefined' ? EXTRA_HALDI_PASS_RATE : 50));
+
+      if (totalEl) totalEl.textContent = formatINR(totalAmt);
+      const mode = modeEl ? modeEl.value : 'UPI';
+      if (upiBox) upiBox.classList.toggle('hidden', mode !== 'UPI');
+
+      const upiId = (typeof TRUST_UPI_ID !== 'undefined' && TRUST_UPI_ID) ? TRUST_UPI_ID : '9033262351@yescred';
+      const note = type === 'vargani' ? 'Sammelan Vargani' : 'Trust Donation';
+      if (qrImg && typeof buildUpiPaymentQrDataURL === 'function') {
+        qrImg.src = buildUpiPaymentQrDataURL(totalAmt, note);
+      }
+      if (upiBtn) {
+        upiBtn.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent('Sindhudurg Mitra Mandal Trust')}&am=${totalAmt}&cu=INR&tn=${encodeURIComponent(note)}`;
+      }
+    }
+
+    function renderMemberPaymentView() {
+      const myMob = normMobile10(userSession.mobile);
+      const profiles = Array.isArray(state.memberProfiles) ? state.memberProfiles : [];
+      const myProfile = profiles.find(p => isOwnMemberProfile(p)) || null;
+      const myName = (myProfile && myProfile.fullName) || userSession.name || 'सदस्य';
+      const myArea = String((myProfile && myProfile.area) || '').trim().toLowerCase();
+      const myFamCount = myProfile ? (1 + (Array.isArray(myProfile.familyMembers) ? myProfile.familyMembers.length : 0)) : 1;
+
+      const kList = (Array.isArray(state.karyakartas) ? state.karyakartas : []).filter(k => k && k.name);
+      const sortedK = [...kList].sort((a, b) => {
+        const aMatch = myArea && String(a.area || '').trim().toLowerCase() === myArea ? 0 : 1;
+        const bMatch = myArea && String(b.area || '').trim().toLowerCase() === myArea ? 0 : 1;
+        return aMatch - bMatch || String(a.name || '').localeCompare(String(b.name || ''));
+      });
+      const receiverOptions = sortedK.map(k => {
+        const label = `${k.name}${k.area ? ' (' + k.area + ')' : ''}${k.mobile ? ' — ' + normMobile10(k.mobile) : ''}`;
+        return `<option value="${esc(k.name)}">${esc(label)}</option>`;
+      }).join('');
+
+      const donPurposes = (typeof DONATION_PURPOSES !== 'undefined' && Array.isArray(DONATION_PURPOSES) && DONATION_PURPOSES.length)
+        ? DONATION_PURPOSES
+        : ['शालेय विद्यार्थी मदत (School Students)', 'सहभागी भेटवस्तू / बक्षिसे (Participants Gifts)', 'हळदीकुंकू लाणी (Haldi Kunku Lani)', 'अल्पाहार / भोजन (Food / Snacks)', 'सामान्य देणगी (General Donation)'];
+
+      const upiId = (typeof TRUST_UPI_ID !== 'undefined' && TRUST_UPI_ID) ? TRUST_UPI_ID : '9033262351@yescred';
+      const initAmt = memberPayType === 'vargani' ? 500 : 501;
+      const qrSrc = typeof buildUpiPaymentQrDataURL === 'function'
+        ? buildUpiPaymentQrDataURL(initAmt, memberPayType === 'vargani' ? 'Sammelan Vargani' : 'Trust Donation')
+        : '';
+      const upiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent('Sindhudurg Mitra Mandal Trust')}&am=${initAmt}&cu=INR&tn=${encodeURIComponent(memberPayType === 'vargani' ? 'Sammelan Vargani' : 'Trust Donation')}`;
+
+      const myVargani = (state.registrations.vargani || []).filter(v => myMob && normMobile10(v.mobile) === myMob);
+      const myDonations = (state.registrations.donations || []).filter(d => myMob && normMobile10(d.mobile) === myMob);
+
+      return `
+        <div class="space-y-4 ufx-animate-page">
+          <div class="p-4 sm:p-5 rounded-2xl border border-gold/40 bg-white shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-stone-200">
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-navy">💳 वर्गणी / देणगी पेमेंट (Pay Vargani or Donation)</h3>
+                <p class="text-xs text-gray-500 mt-0.5">पेमेंट सबमिट केल्यावर निवडलेल्या कार्यकर्त्याला <strong>पेमेंट कन्फर्मेशन</strong> टॅबवर नोटिफिकेशन दिसेल व ते Confirm झाल्यावर तुम्हाला पावती मिळेल.</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+                एकूण रक्कम: <span id="mpay-live-total">${formatINR(initAmt)}</span>
+              </span>
+            </div>
+
+            <!-- Type Switch -->
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <button type="button" onclick="setMemberPayType('vargani')"
+                class="py-2.5 px-3 rounded-xl font-bold border-2 transition ${memberPayType === 'vargani' ? 'bg-navy text-white border-navy shadow-xs' : 'bg-stone-50 text-gray-700 border-stone-200 hover:bg-white'}">
+                🧾 वार्षिक वर्गणी (Vargani)
+              </button>
+              <button type="button" onclick="setMemberPayType('donation')"
+                class="py-2.5 px-3 rounded-xl font-bold border-2 transition ${memberPayType === 'donation' ? 'bg-bhagwa text-white border-bhagwa shadow-xs' : 'bg-stone-50 text-gray-700 border-stone-200 hover:bg-white'}">
+                🙏 देणगी (Donation)
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">सदस्याचे नाव</label>
+                <input id="mpay-name" type="text" value="${esc(myName)}" class="w-full px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">मोबाईल नंबर</label>
+                <input id="mpay-mobile" type="tel" value="${esc(myMob)}" readonly class="w-full px-3 py-2 text-sm bg-stone-100 text-gray-600 border border-stone-300 rounded-lg cursor-not-allowed" />
+              </div>
+
+              ${memberPayType === 'vargani' ? `
+                <div>
+                  <label class="block font-semibold text-gray-700 mb-1">वर्गणी रक्कम (₹) *</label>
+                  <input id="mpay-amount" type="number" min="1" value="500" oninput="updateMemberPayLiveTotal()" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-gray-700 mb-1">अतिरिक्त हळदीकुंकू पास (₹50/पास)</label>
+                  <input id="mpay-extra-passes" type="number" min="0" value="0" oninput="updateMemberPayLiveTotal()" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-gray-700 mb-1">कुटुंबातील व्यक्ती (Headcount)</label>
+                  <input id="mpay-family" type="number" min="1" value="${myFamCount}" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+                </div>
+              ` : `
+                <div>
+                  <label class="block font-semibold text-gray-700 mb-1">देणगी रक्कम (₹) *</label>
+                  <input id="mpay-amount" type="number" min="1" value="501" oninput="updateMemberPayLiveTotal()" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block font-semibold text-gray-700 mb-1">देणगीचा उद्देश (Purpose) *</label>
+                  <select id="mpay-purpose" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                    ${donPurposes.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}
+                  </select>
+                </div>
+              `}
+
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">पेमेंट पद्धत (Mode) *</label>
+                <select id="mpay-mode" onchange="updateMemberPayLiveTotal()" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                  <option value="UPI">📱 UPI (GPay / PhonePe / Paytm)</option>
+                  <option value="Cash">💵 रोख (Cash)</option>
+                </select>
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="block font-semibold text-gray-700 mb-1">कार्यकर्ता निवडा (ज्यांच्याकडे Confirm होईल) *</label>
+                <select id="mpay-receiver" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg">
+                  <option value="">-- तुमच्या विभागातील कार्यकर्ता निवडा --</option>
+                  ${receiverOptions}
+                </select>
+              </div>
+
+              <div class="sm:col-span-2 lg:col-span-3">
+                <label class="block font-semibold text-gray-700 mb-1">१२ अंकी UTR / Transaction ID (UPI असल्यास आवश्यक)</label>
+                <input id="mpay-utr" type="text" maxlength="30" placeholder="उदा. 402198765432 (रोख असल्यास रिकामे सोडा)" class="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg font-mono" />
+              </div>
+            </div>
+
+            <!-- UPI QR & Direct Pay Box -->
+            <div id="mpay-upi-box" class="p-3.5 rounded-xl border border-navy/25 bg-navy-subtle/40 flex flex-col sm:flex-row items-center gap-4 text-xs">
+              ${qrSrc ? `
+                <div class="bg-white p-2 rounded-xl border border-stone-300 text-center shrink-0">
+                  <img id="mpay-upi-qr-img" src="${qrSrc}" alt="UPI QR" class="w-32 h-32 object-contain mx-auto" />
+                  <div class="text-[11px] font-mono font-bold text-navy mt-1">${esc(upiId)}</div>
+                </div>
+              ` : ''}
+              <div class="space-y-2 flex-1">
+                <div class="font-bold text-navy text-sm">📱 ट्रस्टच्या UPI वर ऑनलाइन पेमेंट करा</div>
+                <p class="text-gray-600">UPI ID: <strong class="font-mono text-navy">${esc(upiId)}</strong> वर पेमेंट करून वरती १२ अंकी <strong>UTR / Transaction ID</strong> टाका व खालील बटण दाबा.</p>
+                <a id="mpay-upi-deeplink" href="${upiLink}" class="inline-block px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs">
+                  ⚡ UPI App ने डायरेक्ट पेमेंट करा →
+                </a>
+              </div>
+            </div>
+
+            <div class="flex justify-end pt-1">
+              <button type="button" onclick="submitMemberPaymentRequest()"
+                class="w-full sm:w-auto px-6 py-2.5 text-sm font-bold text-white bg-navy rounded-xl hover:bg-navy-light shadow-sm transition">
+                📤 पेमेंट Confirm साठी पाठवा
+              </button>
+            </div>
+          </div>
+
+          <!-- Member's Own Vargani & Donation History -->
+          <div class="p-4 sm:p-5 rounded-2xl border border-stone-200 bg-white space-y-3">
+            <h4 class="text-sm font-bold text-navy">📋 तुमच्या वर्गणी व देणगी नोंदी (${myVargani.length + myDonations.length})</h4>
+            ${myVargani.length === 0 && myDonations.length === 0
+              ? `<p class="text-xs text-gray-500">अद्याप कोणतीही वर्गणी किंवा देणगी नोंद नाही.</p>`
+              : `<div class="space-y-2 text-xs">
+                  ${myVargani.map(v => {
+                    const pts = getVarganiParts(v);
+                    const paid = v.status === 'Paid';
+                    return `
+                      <div class="p-3 rounded-xl border ${paid ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-200 bg-amber-50/50'} flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div class="font-bold text-navy">🧾 वर्गणी — ${formatINR(pts.totalAmt)} <span class="font-mono text-[11px] text-gray-500">(${esc(v.receiptNo || '-')})</span></div>
+                          <div class="text-[11px] text-gray-600">${esc(v.mode || 'UPI')} • कार्यकर्ता: <strong>${esc(v.receiverName || '-')}</strong>${v.utrNo ? ' • UTR: ' + esc(v.utrNo) : ''}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                            ${paid ? '✔ Confirmed (Paid)' : '⏳ कार्यकर्त्याकडे Pending'}
+                          </span>
+                          ${paid ? `
+                            <button type="button" onclick="openReceiptModal('${esc(v.id)}')" class="px-2.5 py-1 text-[11px] font-bold text-white bg-navy rounded-lg">🧾 पावती</button>
+                            <button type="button" onclick="openHaldiPassModal('${esc(v.id)}')" class="px-2.5 py-1 text-[11px] font-bold text-amber-950 bg-amber-100 border border-amber-300 rounded-lg">🎟️ पास</button>
+                          ` : ''}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                  ${myDonations.map(d => {
+                    const paid = d.status === 'Paid';
+                    return `
+                      <div class="p-3 rounded-xl border ${paid ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-200 bg-amber-50/50'} flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div class="font-bold text-navy">🙏 देणगी — ${formatINR(d.amount)} <span class="font-mono text-[11px] text-gray-500">(${esc(d.receiptNo || '-')})</span></div>
+                          <div class="text-[11px] text-gray-600">${esc(d.purpose || 'देणगी')} • ${esc(d.mode || 'UPI')} • कार्यकर्ता: <strong>${esc(d.receiverName || '-')}</strong>${d.utrNo ? ' • UTR: ' + esc(d.utrNo) : ''}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                            ${paid ? '✔ Confirmed (Paid)' : '⏳ कार्यकर्त्याकडे Pending'}
+                          </span>
+                          ${paid && typeof openDonationReceiptModal === 'function' ? `
+                            <button type="button" onclick="openDonationReceiptModal('${esc(d.id)}')" class="px-2.5 py-1 text-[11px] font-bold text-white bg-navy rounded-lg">🧾 पावती</button>
+                          ` : ''}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    async function submitMemberPaymentRequest() {
+      const name = (document.getElementById('mpay-name')?.value || userSession.name || '').trim();
+      const mobile = normMobile10(document.getElementById('mpay-mobile')?.value || userSession.mobile || '');
+      const baseAmt = Math.max(0, Number(document.getElementById('mpay-amount')?.value) || 0);
+      const mode = document.getElementById('mpay-mode')?.value || 'UPI';
+      const receiverName = (document.getElementById('mpay-receiver')?.value || '').trim();
+      const utrNo = (document.getElementById('mpay-utr')?.value || '').trim();
+
+      if (!name) { showToast('कृपया तुमचे नाव टाका.', true); return; }
+      if (!mobile || mobile.length !== 10) { showToast('वैध १० अंकी मोबाईल नंबर आवश्यक आहे.', true); return; }
+      if (baseAmt <= 0) { showToast('कृपया योग्य रक्कम (₹) टाका.', true); return; }
+      if (!receiverName) {
+        showToast('कृपया तुमच्या विभागातील कार्यकर्ता निवडा.', true);
+        document.getElementById('mpay-receiver')?.focus();
+        return;
+      }
+      if (mode === 'UPI' && !utrNo) {
+        showToast('UPI पेमेंटसाठी कृपया UTR / Transaction ID टाका.', true);
+        document.getElementById('mpay-utr')?.focus();
+        return;
+      }
+
+      if (typeof fetchLatestFromDriveBeforeCreate === 'function') {
+        await fetchLatestFromDriveBeforeCreate();
+      }
+      const nowTs = Date.now();
+      const todayStr = new Date().toLocaleDateString('mr-IN');
+
+      if (memberPayType === 'vargani') {
+        const extraPasses = Math.max(0, Math.floor(Number(document.getElementById('mpay-extra-passes')?.value) || 0));
+        const familyCount = Math.max(1, Math.floor(Number(document.getElementById('mpay-family')?.value) || 1));
+        const haldiAmount = extraPasses * (typeof EXTRA_HALDI_PASS_RATE !== 'undefined' ? EXTRA_HALDI_PASS_RATE : 50);
+        if (!Array.isArray(state.registrations.vargani)) state.registrations.vargani = [];
+
+        const receiptNo = getNextVarganiReceiptNo();
+        state.registrations.vargani.push({
+          id: uid('V'),
+          receiptNo,
+          name,
+          mobile,
+          familyCount,
+          varganiAmount: baseAmt,
+          extraHaldiPasses: extraPasses,
+          haldiAmount,
+          amount: baseAmt + haldiAmount,
+          mode,
+          status: 'Pending',
+          receiverName,
+          utrNo,
+          submittedByMember: true,
+          passCodes: [],
+          laniClaims: {},
+          date: todayStr,
+          createdAt: nowTs,
+          updatedAt: nowTs
+        });
+        recordUsedNumbersFromState();
+        saveState();
+        renderAll();
+        showToast(`✔ वर्गणी (${formatINR(baseAmt + haldiAmount)}) '${receiverName}' यांच्याकडे Confirm साठी पाठवली आहे!`);
+      } else {
+        const purpose = (document.getElementById('mpay-purpose')?.value || 'सामान्य देणगी').trim();
+        if (!Array.isArray(state.registrations.donations)) state.registrations.donations = [];
+        const receiptNo = getNextDonationReceiptNo();
+        state.registrations.donations.push({
+          id: uid('D'),
+          receiptNo,
+          name,
+          mobile,
+          amount: baseAmt,
+          purpose,
+          mode,
+          status: 'Pending',
+          receiverName,
+          utrNo,
+          submittedByMember: true,
+          date: todayStr,
+          createdAt: nowTs,
+          updatedAt: nowTs
+        });
+        recordUsedNumbersFromState();
+        saveState();
+        renderAll();
+        showToast(`✔ देणगी (${formatINR(baseAmt)}) '${receiverName}' यांच्याकडे Confirm साठी पाठवली आहे!`);
+      }
+    }
