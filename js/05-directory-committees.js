@@ -2,8 +2,88 @@
     // ==================== REGISTERED MEMBER DIRECTORY ====================
     let memberDirectoryQuery = '';
     let memberDirectoryArea = 'ALL';
+    let memberDirectoryVarganiFilter = 'ALL';
     let memberDirectoryPage = 1;
     const MEMBER_DIRECTORY_PAGE_SIZE = 10;
+
+    function canViewDirectoryVarganiStatus() {
+      return !isMemberRole() && (isKaryakartaRole() || isKhajindarOrAdmin());
+    }
+
+    function getDirectoryMemberVarganiInfo(profile) {
+      const vList = (state && state.registrations && Array.isArray(state.registrations.vargani))
+        ? state.registrations.vargani
+        : [];
+      const mobiles = new Set();
+      const pMob = normMobile10(profile && profile.mobile);
+      if (pMob && pMob.length === 10) mobiles.add(pMob);
+      const fam = Array.isArray(profile && profile.familyMembers) ? profile.familyMembers : [];
+      fam.forEach(f => {
+        const fm = normMobile10(f && f.mobile);
+        if (fm && fm.length === 10) mobiles.add(fm);
+      });
+      const pName = String((profile && profile.fullName) || '').trim().toLowerCase();
+
+      const matches = vList.filter(v => {
+        if (!v) return false;
+        const vMob = normMobile10(v.mobile);
+        if (vMob && vMob.length === 10 && mobiles.has(vMob)) return true;
+        const vName = String(v.name || '').trim().toLowerCase();
+        if (pName && vName && vName === pName) return true;
+        return false;
+      });
+
+      const paidRec = matches.find(v => v.status === 'Paid');
+      if (paidRec) return { isPaid: true, record: paidRec };
+      if (matches.length > 0) return { isPaid: false, record: matches[0] };
+      return { isPaid: false, record: null };
+    }
+
+    function sendDirectoryVarganiReminder(profileId) {
+      if (!canViewDirectoryVarganiStatus()) return;
+      const list = Array.isArray(state.memberProfiles) ? state.memberProfiles : [];
+      const p = list.find(x => x && x.id === profileId);
+      if (!p) return;
+
+      let mob10 = normMobile10(p.mobile);
+      if (!mob10 || mob10.length !== 10) {
+        const fam = Array.isArray(p.familyMembers) ? p.familyMembers : [];
+        const famWithMob = fam.find(f => normMobile10(f && f.mobile).length === 10);
+        if (famWithMob) mob10 = normMobile10(famWithMob.mobile);
+      }
+      if (!mob10 || mob10.length !== 10) {
+        showToast('या सदस्याचा वैध १० अंकी मोबाईल नंबर नोंदवलेला नाही!', true);
+        return;
+      }
+
+      const vInfo = getDirectoryMemberVarganiInfo(p);
+      const amount = (vInfo.record && typeof getVarganiParts === 'function')
+        ? (getVarganiParts(vInfo.record).totalAmt || 500)
+        : 500;
+      const upiId = (typeof TRUST_UPI_ID !== 'undefined' && TRUST_UPI_ID)
+        ? TRUST_UPI_ID
+        : ((state.trustDetails && state.trustDetails.upiId) ? state.trustDetails.upiId : '9033262351@yescred');
+      const samTitle = (typeof getActiveSammelan === 'function' && getActiveSammelan())
+        ? getActiveSammelan().title
+        : 'वार्षिक स्नेहसंमेलन';
+      const note = encodeURIComponent(`Vargani - ${p.fullName || 'Member'}`);
+      const upiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent('Sindhudurg Mitra Mandal Trust')}&am=${amount}&cu=INR&tn=${note}`;
+
+      const msg =
+        `🙏 नमस्कार ${p.fullName || 'सदस्य'},\n` +
+        `*सिंधुदुर्ग मित्र मंडळ ट्रस्ट (अहमदाबाद)* — ${samTitle} साठी तुमची वार्षिक वर्गणी अद्याप *बाकी (Pending)* आहे.\n\n` +
+        `💰 *वार्षिक वर्गणी:* ₹${amount}\n` +
+        `📱 *UPI ID:* ${upiId}\n\n` +
+        `👇 *ऑनलाइन पेमेंट लिंक (GPay / PhonePe / Paytm):*\n${upiLink}\n\n` +
+        `कृपया वर्गणी भरल्यानंतर पेमेंटचा *स्क्रीनशॉट किंवा UTR नंबर* येथे पाठवा, जेणेकरून तुम्हाला डिजिटल पावती व हळदीकुंकू पास पाठवता येईल. धन्यवाद! 🙏`;
+
+      if (typeof openMemberWhatsAppMessage === 'function') {
+        openMemberWhatsAppMessage(mob10, msg);
+      } else {
+        window.open(`https://wa.me/91${mob10}?text=${encodeURIComponent(msg)}`, '_blank');
+      }
+      showToast(`💬 ${p.fullName || 'सदस्य'} यांना वर्गणी रिमाइंडर WhatsApp वर उघडला आहे.`);
+    }
 
     function setMemberDirectoryQuery(value) {
       memberDirectoryQuery = value;
@@ -14,6 +94,7 @@
 
     function setMemberDirectoryFilter(field, value) {
       if (field === 'area') memberDirectoryArea = value;
+      if (field === 'vargani') memberDirectoryVarganiFilter = value;
       memberDirectoryPage = 1;
       const box = document.getElementById('member-directory-results');
       if (box) box.innerHTML = renderMemberDirectoryResults();
@@ -573,6 +654,7 @@
       const all = Array.isArray(state.memberProfiles) ? state.memberProfiles : [];
       const q = String(memberDirectoryQuery || '').trim().toLowerCase();
       const myMob = isMemberRole() ? normMobile10(userSession.mobile) : '';
+      const showVarganiCol = canViewDirectoryVarganiStatus();
 
       const filtered = all.filter(p => {
         const fam = Array.isArray(p.familyMembers) ? p.familyMembers : [];
@@ -583,7 +665,13 @@
         const areaMatch = memberDirectoryArea === 'ALL'
           || String(p.area || '').trim() === memberDirectoryArea
           || fam.some(f => String(f.area || '').trim() === memberDirectoryArea);
-        return (!q || searchable.includes(q)) && areaMatch;
+        if (!((!q || searchable.includes(q)) && areaMatch)) return false;
+        if (showVarganiCol && memberDirectoryVarganiFilter !== 'ALL') {
+          const vInfo = getDirectoryMemberVarganiInfo(p);
+          if (memberDirectoryVarganiFilter === 'Paid' && !vInfo.isPaid) return false;
+          if (memberDirectoryVarganiFilter === 'Pending' && vInfo.isPaid) return false;
+        }
+        return true;
       }).sort((a, b) => {
         if (myMob) {
           const aOwn = isOwnMemberProfile(a) ? 0 : 1;
@@ -655,6 +743,7 @@
         const gavSpans = computeConsecutiveSpans(people, 'gav');
 
 
+        const varganiInfo = showVarganiCol ? getDirectoryMemberVarganiInfo(p) : null;
         const rowBg = isOwn ? 'bg-amber-50/90' : (famIdx % 2 === 1 ? 'bg-stone-50/50' : 'bg-white');
 
         return people.map((person, pIdx) => {
@@ -691,6 +780,19 @@
           return `<tr class="${rowBg} ${borderCls} text-xs align-middle">
             ${pIdx === 0 ? `<td rowspan="${people.length}" class="py-2.5 px-3 text-center font-bold text-navy border-r border-b-2 border-stone-300 align-middle ${isOwn ? 'bg-amber-100/80' : 'bg-stone-50/80'}">${famIdx + 1}${isOwn ? '<div class="text-[10px] font-bold text-bhagwa-dark">तुमचे कुटुंब</div>' : ''}</td>` : ''}
             <td class="py-2 px-3 whitespace-nowrap ${person.isPrimary ? 'font-bold text-navy' : 'font-medium text-gray-800'}">${esc(person.name)}</td>
+            ${showVarganiCol && pIdx === 0 ? `<td rowspan="${people.length}" class="py-2 px-3 text-center whitespace-nowrap border-l border-r border-b-2 border-stone-300 align-middle">
+              ${varganiInfo && varganiInfo.isPaid
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">✔ Paid</span>
+                   ${varganiInfo.record && varganiInfo.record.receiptNo ? `<div class="text-[10px] font-mono text-gray-500 mt-0.5">${esc(varganiInfo.record.receiptNo)}</div>` : ''}`
+                : `<div class="flex flex-col items-center gap-1">
+                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">⏳ Pending</span>
+                     <button type="button" onclick="sendDirectoryVarganiReminder('${esc(p.id)}')" title="WhatsApp वर वर्गणी रिमाइंडर पाठवा"
+                       class="px-2 py-0.5 text-[10px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md shadow-xs transition">
+                       💬 Reminder
+                     </button>
+                   </div>`
+              }
+            </td>` : ''}
             <td class="py-2 px-3 whitespace-nowrap text-gray-700">${esc(person.relation)}</td>
             <td class="py-2 px-3 whitespace-nowrap text-gray-700">${esc(person.gender)}</td>
             <td class="py-2 px-3 whitespace-nowrap text-gray-700">${esc(person.maritalStatus)}</td>
@@ -743,9 +845,17 @@
         </div>
       ` : '';
 
+      const varganiSummaryCounts = showVarganiCol
+        ? (() => {
+            let paidC = 0, pendC = 0;
+            filtered.forEach(p => { if (getDirectoryMemberVarganiInfo(p).isPaid) paidC++; else pendC++; });
+            return ` • <span class="text-emerald-700 font-bold">✔ Paid: ${paidC}</span> • <span class="text-amber-800 font-bold">⏳ Pending: ${pendC}</span>`;
+          })()
+        : '';
+
       return `
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 mb-2">
-          <span>एकूण समाजातील नोंदणीकृत कुटुंबे: <strong>${all.length}</strong> ${filtered.length > MEMBER_DIRECTORY_PAGE_SIZE ? `• दाखवत आहे: <strong class="text-navy">${startIdx + 1}–${endIdx}</strong>` : ''}</span>
+          <span>एकूण समाजातील नोंदणीकृत कुटुंबे: <strong>${all.length}</strong> ${filtered.length > MEMBER_DIRECTORY_PAGE_SIZE ? `• दाखवत आहे: <strong class="text-navy">${startIdx + 1}–${endIdx}</strong>` : ''}${varganiSummaryCounts}</span>
           <strong class="text-navy">${filtered.length} कुटुंबे • एकूण ${totalPersons} व्यक्ती</strong>
         </div>
         <div class="table-scroll-hint text-[11px] text-gray-400 text-right mb-1">← तक्ता डावीकडे-उजवीकडे स्क्रोल करा →</div>
@@ -755,6 +865,7 @@
               <tr>
                 <th class="py-2.5 px-3 text-center border-r border-stone-200 whitespace-nowrap">Sr. No.</th>
                 <th class="py-2.5 px-3 whitespace-nowrap">Name</th>
+                ${showVarganiCol ? '<th class="py-2.5 px-3 text-center whitespace-nowrap border-l border-r border-stone-200">वर्गणी स्थिती</th>' : ''}
                 <th class="py-2.5 px-3 whitespace-nowrap">Relation</th>
                 <th class="py-2.5 px-3 whitespace-nowrap">Gender</th>
                 <th class="py-2.5 px-3 whitespace-nowrap">Marital Status</th>
@@ -790,12 +901,19 @@
             <span class="px-3 py-1 rounded-full bg-navy text-white text-xs font-bold">${all.length} सदस्य</span>
           </div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="grid grid-cols-1 ${canViewDirectoryVarganiStatus() ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-2.5">
           <input type="search" value="${esc(memberDirectoryQuery)}" oninput="setMemberDirectoryQuery(this.value)" placeholder="नाव, मोबाईल, गाव किंवा कुटुंब सदस्य शोधा..." class="sm:col-span-2 w-full px-3 py-2 text-sm border border-stone-300 rounded-lg bg-white" />
           <select onchange="setMemberDirectoryFilter('area', this.value)" class="w-full px-3 py-2 text-xs font-semibold border border-stone-300 rounded-lg bg-white">
             <option value="ALL">सर्व परिसर (All Areas)</option>
             ${areas.map(a => `<option value="${esc(a)}" ${memberDirectoryArea === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
           </select>
+          ${canViewDirectoryVarganiStatus() ? `
+          <select onchange="setMemberDirectoryFilter('vargani', this.value)" class="w-full px-3 py-2 text-xs font-semibold border border-stone-300 rounded-lg bg-white">
+            <option value="ALL" ${memberDirectoryVarganiFilter === 'ALL' ? 'selected' : ''}>सर्व वर्गणी (All Status)</option>
+            <option value="Pending" ${memberDirectoryVarganiFilter === 'Pending' ? 'selected' : ''}>⏳ वर्गणी बाकी (Pending)</option>
+            <option value="Paid" ${memberDirectoryVarganiFilter === 'Paid' ? 'selected' : ''}>✔ वर्गणी भरले (Paid)</option>
+          </select>
+          ` : ''}
         </div>
         <div id="member-directory-results">${renderMemberDirectoryResults()}</div>
       </section>`;
